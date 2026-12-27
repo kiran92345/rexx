@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REXX — Android Voice Assistant</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #0e4a34 0%, #041710 68%);
+      color: #eafdf2;
+      display: flex;
+      justify-content: center;
+      padding: 2.25rem 1rem 3rem;
+    }
+    .wrap { width: 100%; max-width: 600px; }
+    .card {
+      background: #0b2e20;
+      border: 1px solid #1e6046;
+      border-radius: 22px;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+    }
+    .orb {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      margin: 0 auto 1rem;
+      background: radial-gradient(circle at 32% 30%, #a7f3d0 0%, #1bf289 45%, #062318 100%);
+      box-shadow: 0 0 40px rgba(91, 255, 139, 0.42);
+    }
+    h1 { text-align: center; margin: 0 0 0.35rem; color: #5bff8b; font-size: 2.1rem; }
+    .sub { text-align: center; margin: 0 0 1.25rem; color: #9cd4b8; }
+    .btn {
+      display: block;
+      width: 100%;
+      text-align: center;
+      padding: 1rem 1.25rem;
+      border-radius: 16px;
+      background: #5bff8b;
+      color: #041710;
+      font-weight: 800;
+      font-size: 1.05rem;
+      text-decoration: none;
+    }
+    .btn-secondary {
+      display: inline-block;
+      margin-top: 0.75rem;
+      color: #a7f3d0;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .meta { text-align: center; font-size: 0.85rem; color: #9cd4b8; margin-top: 0.75rem; }
+    h2 { font-size: 1.05rem; margin: 0 0 0.6rem; color: #a7f3d0; }
+    ol, ul { margin: 0; padding-left: 1.2rem; color: #d5f0e0; line-height: 1.65; }
+    code { background: #062318; padding: 0.1rem 0.35rem; border-radius: 6px; color: #5bff8b; }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.9rem;
+      justify-content: center;
+      font-size: 0.9rem;
+      margin-top: 1.25rem;
+    }
+    .links a { color: #9cd4b8; text-decoration: none; border-bottom: 1px dashed #3b8d6c; }
+    .links a:hover { color: #5bff8b; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card">
+      <div class="orb"></div>
+      <h1>REXX</h1>
+      <p class="sub">Private, Play-compliant Android Voice Assistant (<code>com.rexx.agent</code>)</p>
+      <a class="btn" href="https://github.com/kiran92345/rexx/releases/latest">Download Android APK (GitHub Releases)</a>
+      <p class="meta">Android 8.0+ (minSdk 26) • targetSdk 36 • English, Telugu, Hindi, Kannada, Malayalam, Tamil</p>
+      <p class="meta">Note: REXX is a native Android app — it installs on Android phones via APK rather than running inside a browser.</p>
+    </section>
+
+    <section class="card">
+      <h2>How to Install (Test Build)</h2>
+      <ol>
+        <li>Open <strong>Releases</strong> above and download <code>app-debug.apk</code> (~31 MB).</li>
+        <li>Allow <strong>Install unknown apps</strong> for your browser when prompted.</li>
+        <li>If Play Protect warns about an unknown developer, tap <strong>More details → Install anyway</strong>.</li>
+        <li>Pick your language and tap <strong>Continue offline on this device</strong> to start immediately.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>What to Try</h2>
+      <ul>
+        <li><code>Open YouTube</code>, <code>Turn on flashlight</code>, <code>Set an alarm for 6:30 AM</code>, <code>Take a photo</code>, or <code>What is the weather in Hyderabad?</code></li>
+        <li>Code-mixed Indic speech: <code>YouTube తెరువు</code>, <code>फ्लैशलाइट चालू करो</code>, <code>YouTube ತೆರೆ</code>, <code>YouTube തുറക്കൂ</code>, <code>YouTube திற</code></li>
+        <li>Privacy check: <code>Open PhonePe and pay 500</code> — refused by hard-coded blocklist.</li>
+        <li><strong>Settings → Activation → Floating button</strong> &amp; Light/Dark themes.</li>
+      </ul>
+      <div style="text-align:center;">
+        <a class="btn-secondary" href="https://github.com/kiran92345/rexx">View source on GitHub →</a>
+      </div>
+    </section>
+
+    <nav class="links">
+      <a href="/privacy-policy">Privacy Policy</a>
+      <a href="/delete-account">Account Deletion</a>
+      <a href="https://github.com/kiran92345/rexx/releases">All Releases</a>
+    </nav>
+  </main>
+</body>
+</html>
