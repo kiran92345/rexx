@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">REXX</string>
+    <string name="tagline">ಖಾಸಗಿ, ವಿಶ್ವಾಸಾರ್ಹ ಧ್ವನಿ ಸಹಾಯಕ</string>
+    <string name="nav_home">ಹೋಮ್</string>
+    <string name="nav_library">ಆದೇಶಗಳು</string>
+    <string name="nav_routines">ರೂಟೀನ್‌ಗಳು</string>
+    <string name="nav_history">ಇತಿಹಾಸ</string>
+    <string name="nav_settings">ಸೆಟ್ಟಿಂಗ್‌ಗಳು</string>
+    <string name="action_continue">ಮುಂದುವರಿಸಿ</string>
+    <string name="action_stop">ರೆಕ್ಸ್ ನಿಲ್ಲಿಸಿ</string>
+    <string name="action_report_ai">AI ಉತ್ತರ ವರದಿ ಮಾಡಿ</string>
+    <string name="home_tap_to_talk">ಮಾತನಾಡಲು ಗೋಳವನ್ನು ಸ್ಪರ್ಶಿಸಿ</string>
+    <string name="sample_badge">ಹಂತ 1 ಪೂರ್ವವೀಕ್ಷಣೆ • ಮಾದರಿ ಡೇಟಾ</string>
+    <string name="privacy_centre">ಗೌಪ್ಯತಾ ಕೇಂದ್ರ</string>
+    <string name="help_about">ಸಹಾಯ ಮತ್ತು ವಿವರಗಳು</string>
+    <string name="permissions_wizard">ಅನುಮತಿ ಸೆಟಪ್</string>
+</resources>

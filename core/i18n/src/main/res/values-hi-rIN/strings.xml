@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">REXX</string>
+    <string name="tagline">निजी, विश्वसनीय वॉइस असिस्टेंट</string>
+    <string name="nav_home">होम</string>
+    <string name="nav_library">कमांड</string>
+    <string name="nav_routines">रूटीन</string>
+    <string name="nav_history">इतिहास</string>
+    <string name="nav_settings">सेटिंग्स</string>
+    <string name="action_continue">जारी रखें</string>
+    <string name="action_stop">रेक्स रुको</string>
+    <string name="action_report_ai">AI उत्तर रिपोर्ट करें</string>
+    <string name="home_tap_to_talk">बोलने के लिए ऑर्ब पर टैप करें</string>
+    <string name="sample_badge">फ़ेज़ 1 प्रीव्यू • नमूना डेटा</string>
+    <string name="privacy_centre">गोपनीयता केंद्र</string>
+    <string name="help_about">सहायता और जानकारी</string>
+    <string name="permissions_wizard">अनुमति सेटअप</string>
+</resources>

@@ -1,0 +1,85 @@
+rules_version = '2';
+
+// REXX (rex.agent) — Strict per-user Firestore Security Rules (Spark Free Plan)
+// Default policy: DENY ALL unless explicitly allowed below.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function validLanguageTag(tag) {
+      return tag in ['en-IN', 'te-IN', 'hi-IN', 'kn-IN', 'ml-IN', 'ta-IN'];
+    }
+
+    function validSettings(data) {
+      return data.keys().hasOnly([
+          'primaryLanguage',
+          'activationMode',
+          'speechRate',
+          'speechPitch',
+          'themeMode',
+          'reduceMotion',
+          'visualQualityMode',
+          'manualCity',
+          'updatedAtEpochMs'
+        ])
+        && validLanguageTag(data.primaryLanguage)
+        && data.activationMode in ['WAKE_WORD', 'FLOATING_BUTTON', 'BOTH']
+        && data.speechRate is number && data.speechRate >= 0.6 && data.speechRate <= 1.8
+        && data.speechPitch is number && data.speechPitch >= 0.7 && data.speechPitch <= 1.5
+        && data.themeMode in ['SYSTEM', 'LIGHT', 'DARK']
+        && data.reduceMotion is bool
+        && data.visualQualityMode in ['AUTO', 'FULL', 'LITE']
+        && data.manualCity is string && data.manualCity.size() <= 80
+        && data.updatedAtEpochMs is int;
+    }
+
+    function validRoutine(data, routineId) {
+      return data.keys().hasOnly([
+          'id',
+          'name',
+          'triggerPhrase',
+          'languageTag',
+          'stepsJson',
+          'isEnabled',
+          'updatedAtEpochMs'
+        ])
+        && data.id is string && data.id == routineId && data.id.size() <= 80
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.triggerPhrase is string && data.triggerPhrase.size() >= 1 && data.triggerPhrase.size() <= 120
+        && validLanguageTag(data.languageTag)
+        && data.stepsJson is string && data.stepsJson.size() >= 2 && data.stepsJson.size() <= 4096
+        && data.isEnabled is bool
+        && data.updatedAtEpochMs is int;
+    }
+
+    match /users/{userId} {
+      // Allow owner to delete their own root document during account deletion.
+      allow delete: if isOwner(userId);
+      allow read, create, update: if false;
+
+      match /settings/preferences {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validSettings(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /routines/{routineId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && validRoutine(request.resource.data, routineId);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Explicitly deny everything else (no audio, no history, no contacts, no cross-user access).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

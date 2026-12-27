@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rexx_accessibility_service_description">REXX uses Accessibility only after your explicit consent to perform requested Home, Back, Recents, Notifications, and Scroll actions (and optional feature-flagged messaging scripts). Banking, UPI, password manager, authenticator apps, and OTP/password fields are strictly blocked. REXX is not an accessibility tool and never acts autonomously.</string>
+</resources>

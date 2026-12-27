@@ -1,0 +1,10 @@
+# Google Play Accessibility Service Declaration — REXX (`com.rexx.agent`)
+
+## Form Answers
+- **Does your app declare `isAccessibilityTool="true"`?** **No** (`android:isAccessibilityTool="false"` is explicitly set in `res/xml/rexx_accessibility_service.xml`).
+- **Core purpose:** REXX is a general voice-controlled phone assistant offering optional, user-initiated navigation commands (`Home`, `Back`, `Recents`, `Notifications`, `Scroll`) and deterministic messaging send scripts *(disabled by default via feature flag)*.
+- **Does the app perform autonomous actions or AI-driven UI planning?** **No.** Every action starts from an explicit user command. The AI fallback only classifies speech into a closed, typed command enum and never chooses screen taps.
+- **How are users informed before enabling?** A dedicated **Prominent Disclosure** modal appears in-app before redirecting to Android Accessibility Settings, requiring explicit affirmative consent (`"I agree & continue"` vs `"Not now"`). Declining keeps REXX fully functional in limited mode using Android Intents and official APIs.
+- **Sensitive data & app blocking:** Hard-coded package & node blocks prevent REXX from reading or acting in banking, UPI, payment, password manager, authenticator, or store apps, and prevent reading `isPassword`, `accessibilityDataSensitive` (API 34+), OTP, PIN, or CVV fields. No screen content is stored or uploaded.
+- **Human-readable justification (paste into Play Console):**
+  > REXX requests optional AccessibilityService access (`isAccessibilityTool="false"`) solely after an in-app prominent disclosure and affirmative user consent. It executes explicit user-initiated navigation actions (`GLOBAL_ACTION_HOME`, `GLOBAL_ACTION_BACK`, `GLOBAL_ACTION_RECENTS`, `GLOBAL_ACTION_NOTIFICATIONS`, and scroll) inside non-sensitive foreground apps. It does not perform autonomous actions, never synthesizes gestures (`canPerformGestures="false"`), never uploads screen content, and hard-blocks banking, UPI, password manager, authenticator, and password/OTP fields. Users may decline and continue using REXX in limited mode via standard Android intents.

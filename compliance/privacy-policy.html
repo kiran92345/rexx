@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REXX (rex.agent) — Privacy Policy</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1.25rem; line-height: 1.65; color: #0b2e20; background: #f3faf6; }
+    h1, h2 { color: #065f46; }
+    .card { background: #fff; border: 1px solid #b8d8c6; border-radius: 12px; padding: 1.25rem; margin: 1rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Privacy Policy — REXX (<code>com.rexx.agent</code>)</h1>
+  <p><strong>Effective date:</strong> December 2026 &nbsp;|&nbsp; <strong>Contact:</strong> <em>[replace with support email]</em></p>
+
+  <div class="card">
+    <h2>1. Core Privacy Commitments</h2>
+    <ul>
+      <li><strong>No audio storage:</strong> Microphone audio is processed in memory only and never saved to disk or uploaded by REXX.</li>
+      <li><strong>Hard-blocked apps &amp; fields:</strong> REXX never reads or controls banking, UPI, payment, password manager, authenticator, or app-store apps, and never reads passwords, OTPs, PINs, or CVVs.</li>
+      <li><strong>Local-first processing:</strong> Supported voice commands are matched on-device using deterministic rules in English, Telugu, Hindi, Kannada, Malayalam, and Tamil.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>2. Data We Collect &amp; Process</h2>
+    <ul>
+      <li><strong>Account (Firebase Authentication):</strong> Email address, display name, and authentication UID (if you create an account). Used solely to sync your settings and routines.</li>
+      <li><strong>Settings &amp; Routines (Cloud Firestore):</strong> Preferred language, activation mode, speech speed/pitch, theme, city fallback, and user-created routines stored strictly under your private user ID.</li>
+      <li><strong>On-device History:</strong> Recent command transcripts and replies are stored <em>locally on your phone</em> (Room database) and are never synced to our servers. You can clear them anytime.</li>
+      <li><strong>Contacts:</strong> Accessed locally only when you ask to call or message someone. Never uploaded to our servers or AI.</li>
+      <li><strong>Crash Diagnostics (Firebase Crashlytics):</strong> Technical stack traces and non-personal diagnostic keys only (language tag, Android version, module). Command text, emails, and personal data are stripped in code.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>3. Speech Recognition &amp; Free-Tier AI Notice</h2>
+    <ul>
+      <li><strong>Speech-to-Text:</strong> REXX prefers on-device Android speech recognition when installed. If unavailable, Android may route speech to your device's configured speech provider (e.g., Google) under their terms.</li>
+      <li><strong>Gemini API Free Tier Fallback:</strong> Only when local rules fail, REXX sends the <em>command text with phone numbers, OTPs, emails, and message bodies replaced by placeholders</em> to our Cloudflare Worker proxy and Google Gemini free tier. On the Gemini free tier, submitted text may be reviewed and used by Google to improve its products. Screen content and contact lists are never sent.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>4. Accessibility &amp; Notification Access</h2>
+    <p>Both are strictly optional and disabled by default. REXX is <strong>not</strong> an accessibility tool (<code>isAccessibilityTool="false"</code>) and never acts autonomously. Notification reading filters out OTPs, banking, and payment alerts before speech.</p>
+  </div>
+
+  <div class="card">
+    <h2>5. Data Export &amp; Account Deletion</h2>
+    <p>You can export your settings and routines as JSON and permanently delete your account and cloud/local data inside the app (<strong>Settings → Privacy centre → Delete account &amp; data</strong>) or via our web deletion page: <a href="./delete-account.html">Account Deletion Request</a>.</p>
+  </div>
+
+  <p>Weather data provided by <strong>MET Norway</strong> (CC BY 4.0).</p>
+</body>
+</html>

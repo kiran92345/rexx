@@ -1,0 +1,18 @@
+name = "rexx-gemini-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+[vars]
+# Replace with your Firebase Project ID (also set GEMINI_API_KEY via `wrangler secret put GEMINI_API_KEY`)
+FIREBASE_PROJECT_ID = "your-firebase-project-id"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+RATE_LIMIT_PER_MINUTE = "20"
+RATE_LIMIT_PER_DAY = "200"
+
+[[durable_objects.bindings]]
+name = "USER_RATE_LIMITER"
+class_name = "UserRateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UserRateLimiter"]

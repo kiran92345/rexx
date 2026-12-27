@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Google Play Policy Compliance:
+  - isAccessibilityTool MUST be false (REXX is a general voice assistant, not a disability tool).
+  - canPerformGestures is false (we never synthesize arbitrary taps/swipes).
+  - Every action starts from an explicit user command; never autonomous.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:canPerformGestures="false"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/rexx_accessibility_service_description"
+    android:isAccessibilityTool="false"
+    android:notificationTimeout="120" />

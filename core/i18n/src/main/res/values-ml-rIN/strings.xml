@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">REXX</string>
+    <string name="tagline">സ്വകാര്യവും വിശ്വസനീയവുമായ വോയ്സ് അസിസ്റ്റന്റ്</string>
+    <string name="nav_home">ഹോം</string>
+    <string name="nav_library">കമാൻഡുകൾ</string>
+    <string name="nav_routines">റൂട്ടീനുകൾ</string>
+    <string name="nav_history">ചരിത്രം</string>
+    <string name="nav_settings">സെറ്റിംഗ്സ്</string>
+    <string name="action_continue">തുടരുക</string>
+    <string name="action_stop">റെക്സ് നിർത്തൂ</string>
+    <string name="action_report_ai">AI മറുപടി റിപ്പോർട്ട് ചെയ്യൂ</string>
+    <string name="home_tap_to_talk">സംസാരിക്കാൻ ഓർബിൽ ടാപ്പ് ചെയ്യുക</string>
+    <string name="sample_badge">ഘട്ടം 1 പ്രിവ്യൂ • സാമ്പിൾ ഡാറ്റ</string>
+    <string name="privacy_centre">സ്വകാര്യതാ കേന്ദ്രം</string>
+    <string name="help_about">സഹായവും വിവരങ്ങളും</string>
+    <string name="permissions_wizard">അനുമതി സജ്ജീകരണം</string>
+</resources>
