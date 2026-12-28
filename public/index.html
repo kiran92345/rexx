@@ -300,14 +300,14 @@
       </div>
 
       <div class="btn-stack">
-        <a id="personalBtn" class="btn btn-primary" href="https://github.com/kiran92345/rexx/releases/latest">
+        <a id="personalBtn" class="btn btn-primary" href="https://github.com/kiran92345/rexx/releases/latest/download/app-personal-debug.apk">
           <span class="btn-label">
             <span>Download REXX Personal</span>
             <span class="btn-meta" id="personalMeta">app-personal-debug.apk • Autonomous agent + full voice</span>
           </span>
           <span class="btn-arrow">↓</span>
         </a>
-        <a id="playBtn" class="btn btn-secondary" href="https://github.com/kiran92345/rexx/releases/latest">
+        <a id="playBtn" class="btn btn-secondary" href="https://github.com/kiran92345/rexx/releases/latest/download/app-play-debug.apk">
           <span class="btn-label">
             <span>Download REXX Play Safe</span>
             <span class="btn-meta" id="playMeta">app-play-debug.apk • Deterministic scripts &amp; Intents</span>
@@ -381,6 +381,8 @@
     const REPO = "kiran92345/rexx";
     const FALLBACK_RELEASES = `https://github.com/${REPO}/releases`;
     const FALLBACK_LATEST = `https://github.com/${REPO}/releases/latest`;
+    const PERSONAL_APK_URL = `https://github.com/${REPO}/releases/latest/download/app-personal-debug.apk`;
+    const PLAY_APK_URL = `https://github.com/${REPO}/releases/latest/download/app-play-debug.apk`;
 
     const el = (id) => document.getElementById(id);
 
@@ -421,17 +423,17 @@
       const playBtn = el("playBtn");
 
       if (personal) {
-        personalBtn.href = personal.browser_download_url;
+        personalBtn.href = PERSONAL_APK_URL;
         el("personalMeta").textContent = `${personal.name} • ${formatBytes(personal.size)} • Direct APK download`;
       } else {
-        personalBtn.href = release.html_url || FALLBACK_LATEST;
+        personalBtn.href = PERSONAL_APK_URL;
       }
 
       if (play) {
-        playBtn.href = play.browser_download_url;
+        playBtn.href = PLAY_APK_URL;
         el("playMeta").textContent = `${play.name} • ${formatBytes(play.size)} • Direct APK download`;
       } else {
-        playBtn.href = release.html_url || FALLBACK_LATEST;
+        playBtn.href = PLAY_APK_URL;
       }
     }
 
