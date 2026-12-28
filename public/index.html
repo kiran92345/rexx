@@ -300,17 +300,17 @@
       </div>
 
       <div class="btn-stack">
-        <a id="personalBtn" class="btn btn-primary" href="https://github.com/kiran92345/rexx/releases/latest/download/app-personal-debug.apk">
+        <a id="personalBtn" class="btn btn-primary" href="./downloads/app-personal-debug.apk" download="REXX-Personal.apk">
           <span class="btn-label">
             <span>Download REXX Personal</span>
-            <span class="btn-meta" id="personalMeta">app-personal-debug.apk • Autonomous agent + full voice</span>
+            <span class="btn-meta" id="personalMeta">Direct APK download • Autonomous agent + full voice</span>
           </span>
           <span class="btn-arrow">↓</span>
         </a>
-        <a id="playBtn" class="btn btn-secondary" href="https://github.com/kiran92345/rexx/releases/latest/download/app-play-debug.apk">
+        <a id="playBtn" class="btn btn-secondary" href="./downloads/app-play-debug.apk" download="REXX-Play-Safe.apk">
           <span class="btn-label">
             <span>Download REXX Play Safe</span>
-            <span class="btn-meta" id="playMeta">app-play-debug.apk • Deterministic scripts &amp; Intents</span>
+            <span class="btn-meta" id="playMeta">Direct APK download • Deterministic scripts &amp; Intents</span>
           </span>
           <span class="btn-arrow">↓</span>
         </a>
@@ -380,9 +380,8 @@
   <script>
     const REPO = "kiran92345/rexx";
     const FALLBACK_RELEASES = `https://github.com/${REPO}/releases`;
-    const FALLBACK_LATEST = `https://github.com/${REPO}/releases/latest`;
-    const PERSONAL_APK_URL = `https://github.com/${REPO}/releases/latest/download/app-personal-debug.apk`;
-    const PLAY_APK_URL = `https://github.com/${REPO}/releases/latest/download/app-play-debug.apk`;
+    const LOCAL_PERSONAL_APK = "./downloads/app-personal-debug.apk";
+    const LOCAL_PLAY_APK = "./downloads/app-play-debug.apk";
 
     const el = (id) => document.getElementById(id);
 
@@ -413,27 +412,39 @@
       box.style.display = "block";
     }
 
+    function applyLocalFlavors(localMeta) {
+      if (!localMeta || !Array.isArray(localMeta.flavors)) return;
+      const p = localMeta.flavors.find((f) => f.id === "personal");
+      const pl = localMeta.flavors.find((f) => f.id === "play");
+
+      if (p && p.availableLocally && p.downloadUrl) {
+        el("personalBtn").href = p.downloadUrl;
+        el("personalBtn").setAttribute("download", "REXX-Personal.apk");
+        el("personalMeta").textContent = `REXX-Personal.apk • ${formatBytes(p.sizeBytes)} • Instant download`;
+      }
+      if (pl && pl.availableLocally && pl.downloadUrl) {
+        el("playBtn").href = pl.downloadUrl;
+        el("playBtn").setAttribute("download", "REXX-Play-Safe.apk");
+        el("playMeta").textContent = `REXX-Play-Safe.apk • ${formatBytes(pl.sizeBytes)} • Instant download`;
+      }
+    }
+
     function applyAssetsFromRelease(release) {
       const assets = Array.isArray(release.assets) ? release.assets : [];
       const personal = assets.find((a) => /personal.*\.apk$/i.test(a.name)) ||
         assets.find((a) => /app-debug\.apk$/i.test(a.name));
       const play = assets.find((a) => /play.*\.apk$/i.test(a.name));
 
-      const personalBtn = el("personalBtn");
-      const playBtn = el("playBtn");
-
-      if (personal) {
-        personalBtn.href = PERSONAL_APK_URL;
-        el("personalMeta").textContent = `${personal.name} • ${formatBytes(personal.size)} • Direct APK download`;
-      } else {
-        personalBtn.href = PERSONAL_APK_URL;
+      // Only switch buttons when a DIRECT .apk file URL is available (never open a GitHub webpage).
+      if (personal && personal.browser_download_url) {
+        el("personalBtn").href = personal.browser_download_url;
+        el("personalBtn").setAttribute("download", personal.name);
+        el("personalMeta").textContent = `${personal.name} • ${formatBytes(personal.size)} • Instant download`;
       }
-
-      if (play) {
-        playBtn.href = PLAY_APK_URL;
-        el("playMeta").textContent = `${play.name} • ${formatBytes(play.size)} • Direct APK download`;
-      } else {
-        playBtn.href = PLAY_APK_URL;
+      if (play && play.browser_download_url) {
+        el("playBtn").href = play.browser_download_url;
+        el("playBtn").setAttribute("download", play.name);
+        el("playMeta").textContent = `${play.name} • ${formatBytes(play.size)} • Instant download`;
       }
     }
 
@@ -445,18 +456,21 @@
         const div = document.createElement("div");
         div.className = "release-item";
         const vLabel = localMeta ? `v${localMeta.versionName} (build ${localMeta.versionCode})` : "Latest build";
+        const pFlavor = localMeta?.flavors?.find((f) => f.id === "personal");
+        const plFlavor = localMeta?.flavors?.find((f) => f.id === "play");
         div.innerHTML = `
           <div class="release-top">
-            <span class="release-tag">${vLabel}</span>
+            <span class="release-tag">${vLabel} (Current)</span>
             <span class="release-date">${localMeta ? formatDate(localMeta.updatedAt) : "Ready"}</span>
           </div>
-          <p class="release-notes">No GitHub Release APK has been uploaded yet. Upload <code>app-personal-debug.apk</code> and <code>app-play-debug.apk</code> under GitHub Releases, and this page will automatically switch to direct 1-tap APK downloads.</p>
+          <p class="release-notes">Direct APK downloads are hosted right on this website — tapping either button above starts downloading immediately on your phone.</p>
           <div class="release-links">
-            <a href="${FALLBACK_RELEASES}" target="_blank" rel="noopener">Open GitHub Releases →</a>
+            ${pFlavor?.availableLocally ? `<a href="${pFlavor.downloadUrl}" download="REXX-Personal.apk">↓ REXX-Personal.apk (${formatBytes(pFlavor.sizeBytes)})</a>` : `<a href="${LOCAL_PERSONAL_APK}" download="REXX-Personal.apk">↓ REXX-Personal.apk</a>`}
+            ${plFlavor?.availableLocally ? `<a href="${plFlavor.downloadUrl}" download="REXX-Play-Safe.apk">↓ REXX-Play-Safe.apk (${formatBytes(plFlavor.sizeBytes)})</a>` : `<a href="${LOCAL_PLAY_APK}" download="REXX-Play-Safe.apk">↓ REXX-Play-Safe.apk</a>`}
           </div>`;
         container.appendChild(div);
-        el("historyStatus").textContent = "Awaiting release upload";
-        setNotice("Tip: Publish a GitHub Release with app-personal-debug.apk & app-play-debug.apk to enable direct 1-tap phone downloads.", true);
+        el("historyStatus").textContent = "Direct download";
+        setNotice("Tap Download REXX Personal or Play Safe above — the APK downloads straight to your phone.");
         return;
       }
 
@@ -468,8 +482,8 @@
         const notes = (rel.body || "REXX Android build.").trim().slice(0, 260);
         const apks = (rel.assets || []).filter((a) => /\.apk$/i.test(a.name));
         const linksHtml = apks.length > 0
-          ? apks.map((a) => `<a href="${a.browser_download_url}">↓ ${a.name} (${formatBytes(a.size)})</a>`).join("")
-          : `<a href="${rel.html_url}" target="_blank" rel="noopener">View release notes →</a>`;
+          ? apks.map((a) => `<a href="${a.browser_download_url}" download="${a.name}">↓ ${a.name} (${formatBytes(a.size)})</a>`).join("")
+          : `<a href="${LOCAL_PERSONAL_APK}" download="REXX-Personal.apk">↓ REXX-Personal.apk</a>`;
 
         div.innerHTML = `
           <div class="release-top">
@@ -491,6 +505,7 @@
           el("versionBadge").innerHTML = `<span class="dot"></span> v${localMeta.versionName} (build ${localMeta.versionCode})`;
           el("fallbackVersion").textContent = `v${localMeta.versionName}`;
           el("fallbackDate").textContent = formatDate(localMeta.updatedAt) || "Current build";
+          applyLocalFlavors(localMeta);
         }
       } catch (_) {}
 
@@ -510,21 +525,24 @@
           const latestTag = latest.tag_name || latest.name || "";
           if (latestTag) {
             el("versionBadge").innerHTML = `<span class="dot"></span> ${latestTag} (Latest)`;
-            el("sourceBadge").innerHTML = `<span class="dot"></span> Live from GitHub Releases`;
+            el("sourceBadge").innerHTML = `<span class="dot"></span> Direct APK Download`;
           }
           applyAssetsFromRelease(latest);
           renderReleases(releases, localMeta);
-          if (manual) showToast(`Up to date: ${latestTag || "latest"}`);
-          else setNotice(`Latest release ${latestTag} is ready for Android 8.0–16 phones.`);
+          if (manual) showToast(`Latest: ${latestTag || "current"}`);
+          else setNotice(`Latest release ${latestTag} is ready — tap Download to save straight to your phone.`);
         } else {
           renderReleases([], localMeta);
-          if (manual) showToast("No GitHub Releases published yet");
+          if (manual) showToast(`Up to date: v${localMeta?.versionName || "1.0.0"}`);
         }
       } catch (_) {
-        el("historyStatus").textContent = "Using repo version";
-        if (manual) showToast("Could not reach GitHub API — showing repo version");
+        renderReleases([], localMeta);
+        if (manual) showToast(`Up to date: v${localMeta?.versionName || "1.0.0"}`);
       }
     }
+
+    el("personalBtn").addEventListener("click", () => showToast("Downloading REXX Personal APK…"));
+    el("playBtn").addEventListener("click", () => showToast("Downloading REXX Play Safe APK…"));
 
     el("copyBtn").addEventListener("click", async () => {
       try {

@@ -3,6 +3,7 @@ import path from "node:path";
 
 const root = process.cwd();
 const gradlePath = path.join(root, "app", "build.gradle.kts");
+const downloadsDir = path.join(root, "public", "downloads");
 const outPath = path.join(root, "public", "version.json");
 
 let versionName = "1.0.0";
@@ -16,7 +17,16 @@ if (fs.existsSync(gradlePath)) {
   if (codeMatch) versionCode = Number(codeMatch[1]);
 }
 
+function getLocalAsset(assetName) {
+  const full = path.join(downloadsDir, assetName);
+  if (!fs.existsSync(full)) return { available: false, sizeBytes: 0 };
+  return { available: true, sizeBytes: fs.statSync(full).size };
+}
+
 const repo = "kiran92345/rexx";
+const personalAsset = getLocalAsset("app-personal-debug.apk");
+const playAsset = getLocalAsset("app-play-debug.apk");
+
 const payload = {
   appName: "REXX",
   packageName: "com.rexx.agent",
@@ -28,22 +38,24 @@ const payload = {
   updatedAt: new Date().toISOString(),
   repo,
   releasesUrl: `https://github.com/${repo}/releases`,
-  latestReleaseUrl: `https://github.com/${repo}/releases/latest`,
-  latestReleaseApi: `https://api.github.com/repos/${repo}/releases/latest`,
   allReleasesApi: `https://api.github.com/repos/${repo}/releases?per_page=6`,
   flavors: [
     {
       id: "personal",
       label: "REXX Personal",
       assetName: "app-personal-debug.apk",
-      fallbackUrl: `https://github.com/${repo}/releases/latest`,
+      downloadUrl: "./downloads/app-personal-debug.apk",
+      availableLocally: personalAsset.available,
+      sizeBytes: personalAsset.sizeBytes,
       description: "Full voice assistant + 96dp floating circle + optional autonomous Accessibility agent."
     },
     {
       id: "play",
       label: "REXX Play Safe",
       assetName: "app-play-debug.apk",
-      fallbackUrl: `https://github.com/${repo}/releases/latest`,
+      downloadUrl: "./downloads/app-play-debug.apk",
+      availableLocally: playAsset.available,
+      sizeBytes: playAsset.sizeBytes,
       description: "Play-compliant deterministic build with Intents & fixed scripts only."
     }
   ]
@@ -51,4 +63,6 @@ const payload = {
 
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, JSON.stringify(payload, null, 2) + "\n", "utf8");
-console.log(`Synced public/version.json -> v${versionName} (code ${versionCode})`);
+console.log(
+  `Synced public/version.json -> v${versionName} (code ${versionCode}) | personal=${personalAsset.sizeBytes}B play=${playAsset.sizeBytes}B`
+);
