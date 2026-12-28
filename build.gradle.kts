@@ -9,3 +9,10 @@ plugins {
     alias(libs.plugins.google.services) apply false
     alias(libs.plugins.firebase.crashlytics) apply false
 }
+
+// Keep Gradle build intermediates outside OneDrive so file-on-demand reparse points
+// never break Gradle 9 task snapshotting.
+val rexxBuildRoot = file("${System.getProperty("user.home")}/.rexx-build")
+allprojects {
+    layout.buildDirectory.set(file("$rexxBuildRoot/${path.replace(":", "_").ifEmpty { "root" }}"))
+}

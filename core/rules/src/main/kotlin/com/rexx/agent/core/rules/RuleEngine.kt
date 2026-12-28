@@ -147,6 +147,43 @@ object RuleEngine {
             return RexxCommand.GetWeather(city)
         }
 
+        // Confirm sending an open email/message draft
+        if (lower in setOf("send", "send it", "send email", "send the email", "send draft", "send now", "పంపు", "भेजो")) {
+            return RexxCommand.ConfirmSendDraft
+        }
+
+        // Professional email drafter
+        Regex("(?i)\\b(?:draft|write|compose|create)\\s+(?:a\\s+|an\\s+)?(?:professional\\s+|formal\\s+)?(?:e-?mail|mail)(?:\\s+to\\s+([^.,]+?))?\\s+(?:about|regarding|for|saying|that)\\s+(.+)$")
+            .find(text)?.let { m ->
+                val recipient = m.groupValues[1].trim().takeIf { it.isNotEmpty() }
+                val concern = m.groupValues[2].trim()
+                if (concern.isNotEmpty()) {
+                    return RexxCommand.DraftEmail(recipientQuery = recipient, concern = concern)
+                }
+            }
+        Regex("(?i)\\b(?:e-?mail|mail)\\s+([^.,]+?)\\s+(?:about|regarding|saying|that)\\s+(.+)$")
+            .find(text)?.let { m ->
+                val recipient = m.groupValues[1].trim().takeIf { it.isNotEmpty() }
+                val concern = m.groupValues[2].trim()
+                if (concern.isNotEmpty()) {
+                    return RexxCommand.DraftEmail(recipientQuery = recipient, concern = concern)
+                }
+            }
+
+        // In-app search (e.g., "search wireless earbuds on Flipkart", "find biryani in Swiggy")
+        Regex("(?i)\\b(?:search|find|look\\s+for)\\s+(.+?)\\s+(?:on|in)\\s+(flipkart|amazon|swiggy|zomato|spotify|maps|google\\s+maps|youtube|chrome|telegram|instagram)\\b")
+            .find(text)?.let { m ->
+                val query = m.groupValues[1].trim()
+                val app = m.groupValues[2].trim()
+                if (query.isNotEmpty()) {
+                    return if (app.equals("youtube", ignoreCase = true)) {
+                        RexxCommand.PlayYouTube(query)
+                    } else {
+                        RexxCommand.InAppSearch(appQuery = app, query = query)
+                    }
+                }
+            }
+
         // Maps navigation
         Regex("(?i)\\b(navigate\\s+to|directions\\s+to|take\\s+me\\s+to|open\\s+maps\\s+to)\\s+(.+)$").find(text)?.let {
             return RexxCommand.MapsNavigate(destination = it.groupValues[2].trim())

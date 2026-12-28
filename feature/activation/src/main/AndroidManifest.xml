@@ -17,6 +17,34 @@
             android:name=".FloatingButtonService"
             android:exported="false" />
 
+        <service
+            android:name=".RexxVoiceInteractionService"
+            android:exported="true"
+            android:label="REXX Assistant"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/voice_interaction_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".RexxVoiceInteractionSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
+        <service
+            android:name=".RexxRecognitionService"
+            android:exported="true"
+            android:label="REXX Voice Recognition"
+            android:permission="android.permission.BIND_RECOGNITION_SERVICE">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".BootResumeReceiver"
             android:enabled="true"

@@ -58,6 +58,7 @@ class Phase2AccountDeletionTest {
         override suspend fun sendPasswordReset(email: String) = AuthOutcome.NotConfigured
         override suspend fun signInWithGoogle(activity: Activity, webClientId: String) = AuthOutcome.NotConfigured
         override suspend fun reauthenticateWithPassword(password: String) = AuthOutcome.Success(Unit)
+        override suspend fun reauthenticateWithGoogle(activity: Activity, webClientId: String) = AuthOutcome.Success(Unit)
         override suspend fun isRecentSignIn(maxAgeMillis: Long): Boolean = recentSignIn
         override suspend fun deleteCurrentAuthUser(): AuthOutcome<Unit> = deleteResult
         override suspend fun getIdToken(forceRefresh: Boolean) = AuthOutcome.NotConfigured

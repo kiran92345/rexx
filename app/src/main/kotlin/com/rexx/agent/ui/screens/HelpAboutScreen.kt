@@ -57,7 +57,7 @@ fun HelpAboutScreen(
                             Text(
                                 text = "• Wake word stops when locked: Set REXX battery mode to \"Unrestricted\" in Android Settings.\n" +
                                     "• After phone reboot: Android 15+ blocks auto-starting microphone services. Tap REXX's notification to resume.\n" +
-                                    "• Voice not understood: Check offline speech/voice packs under Settings → Primary language.\n" +
+                                    "• Voice not understood: REXX auto-detects all 6 languages in the cloud using Gemini with Groq Whisper fallback.\n" +
                                     "• Accessibility script stopped: If an app updates its layout, REXX stops safely and asks you to tap manually.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = ext.textSecondary
@@ -87,7 +87,7 @@ fun HelpAboutScreen(
                                 enabled = feedback.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Submit feedback (preview)")
+                                Text("Send feedback")
                             }
                         }
                     }

@@ -92,13 +92,12 @@ fun HistoryScreen(
                                 text = "${item.language.nativeName} • ${
                                     when (item.source) {
                                         CommandSource.RULE_ENGINE -> "Local rules"
-                                        CommandSource.GEMINI_PROXY -> "Gemini proxy"
+                                        CommandSource.GEMINI_PROXY -> "AI gateway"
                                         CommandSource.ROUTINE -> "Routine"
-                                        CommandSource.SAMPLE -> "Sample preview"
                                     }
                                 }",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (item.source == CommandSource.GEMINI_PROXY) ext.accentMint else ext.accentNeon
+                                color = if (item.source == CommandSource.GEMINI_PROXY) ext.accentWarm else ext.accentPrimary
                             )
                             Text(
                                 text = item.timestampLabel,

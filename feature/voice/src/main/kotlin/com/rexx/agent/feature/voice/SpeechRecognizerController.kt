@@ -2,7 +2,6 @@ package com.rexx.agent.feature.voice
 
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -20,12 +19,12 @@ sealed interface SpeechEvent {
     data object Listening : SpeechEvent
     data class Partial(val text: String) : SpeechEvent
     data class FinalResult(val text: String, val confidence: Float) : SpeechEvent
-    data class Error(val message: String, val isLanguagePackMissing: Boolean = false) : SpeechEvent
+    data class Error(val message: String) : SpeechEvent
 }
 
 /**
- * Wraps Android SpeechRecognizer with on-device preference on API 31+ where available,
- * zero audio recording persistence, and polite error mapping.
+ * Backup Android SpeechRecognizer wrapper used ONLY when cloud STT gateway
+ * URL is not yet configured. Never prompts users to download offline packs.
  */
 @Singleton
 class SpeechRecognizerController @Inject constructor(
@@ -35,28 +34,16 @@ class SpeechRecognizerController @Inject constructor(
     private val _events = MutableStateFlow<SpeechEvent>(SpeechEvent.Idle)
     val events: StateFlow<SpeechEvent> = _events.asStateFlow()
 
-    val isUsingOnDevice: Boolean
-        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-
-    fun startListening(language: AppLanguage, onResult: (String) -> Unit, onError: (String, Boolean) -> Unit) {
+    fun startListening(language: AppLanguage, onResult: (String) -> Unit, onError: (String) -> Unit) {
         stop()
-        if (!SpeechRecognizer.isRecognitionAvailable(context) && !isUsingOnDevice) {
-            val msg = "Speech recognition is not available on this device."
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            val msg = "Speech recognition is temporarily unavailable on this device."
             _events.value = SpeechEvent.Error(msg)
-            onError(msg, false)
+            onError(msg)
             return
         }
 
-        val sr = try {
-            if (isUsingOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-            } else {
-                SpeechRecognizer.createSpeechRecognizer(context)
-            }
-        } catch (_: Exception) {
-            SpeechRecognizer.createSpeechRecognizer(context)
-        }
+        val sr = SpeechRecognizer.createSpeechRecognizer(context)
         recognizer = sr
 
         sr.setRecognitionListener(object : RecognitionListener {
@@ -66,27 +53,36 @@ class SpeechRecognizerController @Inject constructor(
 
             override fun onBeginningOfSpeech() = Unit
             override fun onRmsChanged(rmsdB: Float) = Unit
-            override fun onBufferReceived(buffer: ByteArray?) = Unit // Never stored to disk
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() = Unit
 
             override fun onError(error: Int) {
-                val (msg, missingPack) = mapSpeechError(error, language)
-                _events.value = SpeechEvent.Error(msg, missingPack)
-                onError(msg, missingPack)
+                val msg = when (error) {
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                        "Microphone permission is needed to listen."
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                        "No internet connection. Connect and try again."
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                        "I didn't catch anything. Tap the circle and speak again."
+                    SpeechRecognizer.ERROR_AUDIO ->
+                        "Microphone is busy. Another app or call may be using it."
+                    else ->
+                        "Voice input paused temporarily. Please try again."
+                }
+                _events.value = SpeechEvent.Error(msg)
+                onError(msg)
                 destroy()
             }
 
             override fun onResults(results: Bundle?) {
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
                 val best = matches.firstOrNull().orEmpty().trim()
-                val conf = scores?.firstOrNull() ?: 1.0f
                 if (best.isBlank()) {
                     val msg = "I didn't catch that. Please try speaking again."
                     _events.value = SpeechEvent.Error(msg)
-                    onError(msg, false)
+                    onError(msg)
                 } else {
-                    _events.value = SpeechEvent.FinalResult(best, conf)
+                    _events.value = SpeechEvent.FinalResult(best, 1.0f)
                     onResult(best)
                 }
                 destroy()
@@ -108,19 +104,15 @@ class SpeechRecognizerController @Inject constructor(
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.tag)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language.tag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && isUsingOnDevice) {
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            }
         }
         try {
             sr.startListening(intent)
         } catch (_: Exception) {
             val msg = "Couldn't start microphone. Check Microphone permission and try again."
             _events.value = SpeechEvent.Error(msg)
-            onError(msg, false)
+            onError(msg)
             destroy()
         }
     }
@@ -129,7 +121,6 @@ class SpeechRecognizerController @Inject constructor(
         try {
             recognizer?.cancel()
         } catch (_: Exception) {
-            // Safe cleanup
         }
         destroy()
         _events.value = SpeechEvent.Idle
@@ -139,23 +130,7 @@ class SpeechRecognizerController @Inject constructor(
         try {
             recognizer?.destroy()
         } catch (_: Exception) {
-            // Safe cleanup
         }
         recognizer = null
-    }
-
-    private fun mapSpeechError(code: Int, language: AppLanguage): Pair<String, Boolean> = when (code) {
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-            "Microphone permission is needed to listen." to false
-        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-            "No network connection for speech recognition. Install the offline ${language.englishName} pack for offline use." to false
-        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-            "I didn't catch anything. Tap the orb and try again." to false
-        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-            "Offline speech pack for ${language.englishName} is missing." to true
-        SpeechRecognizer.ERROR_AUDIO ->
-            "Audio input is busy. Another app or call may be using the microphone." to false
-        else ->
-            "Speech recognition paused temporarily. Please try again." to false
     }
 }

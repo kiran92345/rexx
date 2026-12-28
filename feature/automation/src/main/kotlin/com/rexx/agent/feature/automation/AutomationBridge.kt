@@ -72,4 +72,22 @@ class AutomationBridge @Inject constructor(
             ?: return ScriptDecision.Abort("Accessibility helper is off. Please tap Send yourself.")
         return service.executeDeterministicSend(channel, featureFlagEnabled)
     }
+
+    fun readSafeScreenSnapshot(): Result<Pair<String, List<UiNodeSnapshot>>> {
+        val service = RexxAccessibilityService.instance
+            ?: return Result.failure(IllegalStateException("Accessibility helper is off."))
+        return service.readSafeScreenSnapshot()
+    }
+
+    fun clickNodeByLabel(labelOrDesc: String): Result<String> {
+        val service = RexxAccessibilityService.instance
+            ?: return Result.failure(IllegalStateException("Accessibility helper is off."))
+        return service.clickNodeByLabel(labelOrDesc)
+    }
+
+    fun setTextInEditableNode(hintOrDesc: String, value: String): Result<String> {
+        val service = RexxAccessibilityService.instance
+            ?: return Result.failure(IllegalStateException("Accessibility helper is off."))
+        return service.setTextInEditableNode(hintOrDesc, value)
+    }
 }

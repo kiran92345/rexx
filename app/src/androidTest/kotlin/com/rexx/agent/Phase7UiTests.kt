@@ -8,7 +8,7 @@ import com.rexx.agent.core.data.CloudBackendStatus
 import com.rexx.agent.core.designsystem.theme.RexxTheme
 import com.rexx.agent.core.model.PermissionItemState
 import com.rexx.agent.core.model.PermissionKind
-import com.rexx.agent.core.model.SampleDataSource
+import com.rexx.agent.core.model.CommandCatalog
 import com.rexx.agent.core.model.ThemeMode
 import com.rexx.agent.ui.screens.PermissionsWizardScreen
 import com.rexx.agent.ui.screens.SettingsScreen
@@ -70,9 +70,9 @@ class Phase7UiTests {
         composeRule.setContent {
             RexxTheme(themeMode = ThemeMode.DARK) {
                 SettingsScreen(
-                    settings = SampleDataSource.initialSettings,
-                    languagePacks = SampleDataSource.languagePackStatuses,
+                    settings = CommandCatalog.defaultSettings,
                     lowEndFallbackActive = false,
+                    backendHealthSummary = "Online • Gemini + Groq fallback ready",
                     onSelectActivation = {},
                     onSelectLanguage = {},
                     onSpeechRateChange = {},
@@ -81,7 +81,7 @@ class Phase7UiTests {
                     onReduceMotionChange = {},
                     onSelectQuality = {},
                     onManualCityChange = {},
-                    onDownloadLanguagePack = {},
+                    onRefreshBackendHealth = {},
                     onOpenBatteryGuide = {},
                     onOpenPermissions = {},
                     onOpenPrivacyCentre = {},

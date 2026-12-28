@@ -71,7 +71,7 @@ fun SplashScreen(onFinished: () -> Unit) {
                 text = stringResource(I18nR.string.app_name),
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.ExtraBold,
-                color = RexxThemeDefaults.colors.accentNeon
+                color = RexxThemeDefaults.colors.accentPrimary
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(

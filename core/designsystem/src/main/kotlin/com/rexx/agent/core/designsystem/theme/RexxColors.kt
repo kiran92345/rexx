@@ -2,38 +2,50 @@ package com.rexx.agent.core.designsystem.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Deep Forest, Emerald, Mint & Neon Green palette tokens
+/**
+ * REXX v2 High-Contrast Palette:
+ * Black base, Orange primary, Red accent (listening & errors),
+ * Electric Blue (thinking), White text + crisp Light mode.
+ */
 object RexxColors {
-    // Shared accents
-    val NeonLime = Color(0xFF5BFF8B)
-    val NeonEmerald = Color(0xFF1BF289)
-    val EmeraldCore = Color(0xFF0E9F6E)
-    val EmeraldDeep = Color(0xFF067A55)
-    val MintGlow = Color(0xFFA7F3D0)
-    val MintMist = Color(0xFFD1FAE5)
-    val ForestDeep = Color(0xFF062318)
-    val ForestNight = Color(0xFF041710)
-    val ForestCard = Color(0xFF0B2E20)
-    val ForestSurfaceElevated = Color(0xFF103B2A)
+    // Brand & State Accents
+    val EmberOrange = Color(0xFFFF6A1A)
+    val EmberBright = Color(0xFFFF8838)
+    val BurntOrange = Color(0xFFD94E00)
+    val AmberGlow = Color(0xFFFFB878)
+    val WarmPeach = Color(0xFFFFE4CC)
 
-    // Semantic greens (even error/warning stay harmonious with high contrast)
-    val ErrorDark = Color(0xFFFF8F7A)
-    val ErrorLight = Color(0xFFB43C29)
-    val WarningDark = Color(0xFFE7F58A)
-    val WarningLight = Color(0xFF6B7B11)
+    val CrimsonRed = Color(0xFFFF2B4A)
+    val DeepCrimson = Color(0xFFC81E38)
+    val ErrorDark = Color(0xFFFF4D61)
+    val ErrorLight = Color(0xFFB81D34)
 
-    // Dark theme neumorphic shadow/highlight pair
-    val DarkShadow = Color(0xFF020C08)
-    val DarkHighlight = Color(0xFF17503A)
+    val ElectricBlue = Color(0xFF1E90FF)
+    val SkyElectric = Color(0xFF6BC0FF)
+    val CobaltBlue = Color(0xFF0066CC)
 
-    // Light theme neumorphic surfaces & shadows
-    val LightBackground = Color(0xFFE6F4EC)
-    val LightCard = Color(0xFFEEF9F2)
-    val LightSurfaceElevated = Color(0xFFF6FCF8)
-    val LightShadow = Color(0xFFB8D8C6)
+    // Dark theme Obsidian surfaces
+    val ObsidianBlack = Color(0xFF060608)
+    val CarbonSurface = Color(0xFF0D0D12)
+    val GraphiteCard = Color(0xFF14141B)
+    val CharcoalElevated = Color(0xFF1D1D26)
+    val DarkShadow = Color(0xFF020204)
+    val DarkHighlight = Color(0xFF332620)
+    val DarkOutline = Color(0xFF3A3432)
+    val DarkOutlineSubtle = Color(0xFF232022)
+
+    // Light theme Ivory / Pearl surfaces
+    val LightBackground = Color(0xFFF6F4F2)
+    val LightCard = Color(0xFFFFFFFF)
+    val LightSurfaceElevated = Color(0xFFEDE8E3)
+    val LightShadow = Color(0xFFD8D1CB)
     val LightHighlight = Color(0xFFFFFFFF)
-    val LightInk = Color(0xFF09281C)
-    val LightInkMuted = Color(0xFF2F5E4B)
-    val DarkInk = Color(0xFFEAFDF2)
-    val DarkInkMuted = Color(0xFF9CD4B8)
+    val LightOutline = Color(0xFFCEC5BD)
+    val LightOutlineSubtle = Color(0xFFE5DFD9)
+
+    // High-contrast ink colors
+    val DarkInk = Color(0xFFFFFFFF)
+    val DarkInkMuted = Color(0xFFB8B8C4)
+    val LightInk = Color(0xFF111115)
+    val LightInkMuted = Color(0xFF555562)
 }

@@ -2,6 +2,7 @@ package com.rexx.agent.feature.automation
 
 import android.accessibilityservice.AccessibilityService
 import android.os.Build
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.rexx.agent.core.rules.MessageChannel
@@ -72,6 +73,87 @@ class RexxAccessibilityService : AccessibilityService() {
             }
             is ScriptDecision.Abort -> decision
         }
+    }
+
+    /**
+     * Reads a sanitized snapshot of the active window strictly guarded by [PrivacyNodeGuard].
+     * Never exposes password or accessibilityDataSensitive field text.
+     */
+    fun readSafeScreenSnapshot(): Result<Pair<String, List<UiNodeSnapshot>>> {
+        val root = rootInActiveWindow
+            ?: return Result.failure(IllegalStateException("No active screen available."))
+        val fgPkg = root.packageName?.toString().orEmpty()
+        val pkgCheck = PrivacyNodeGuard.checkPackage(fgPkg)
+        if (pkgCheck is GuardDecision.Blocked) {
+            return Result.failure(SecurityException(pkgCheck.reason))
+        }
+        val nodesById = mutableMapOf<String, AccessibilityNodeInfo>()
+        val snapshots = mutableListOf<UiNodeSnapshot>()
+        collectSnapshots(root, fgPkg, nodesById, snapshots, depth = 0)
+        return Result.success(fgPkg to snapshots)
+    }
+
+    /**
+     * Clicks a node matching [labelOrDesc] on the active window ONLY after checking
+     * [PrivacyNodeGuard] and [PromptInjectionSanitizer.isDangerousActionLabel].
+     */
+    fun clickNodeByLabel(labelOrDesc: String): Result<String> {
+        if (PromptInjectionSanitizer.isDangerousActionLabel(labelOrDesc)) {
+            return Result.failure(SecurityException("Blocked: REXX never clicks payment, buy, or purchase buttons."))
+        }
+        val root = rootInActiveWindow
+            ?: return Result.failure(IllegalStateException("No active screen available."))
+        val fgPkg = root.packageName?.toString().orEmpty()
+        val pkgCheck = PrivacyNodeGuard.checkPackage(fgPkg)
+        if (pkgCheck is GuardDecision.Blocked) {
+            return Result.failure(SecurityException(pkgCheck.reason))
+        }
+        val nodesById = mutableMapOf<String, AccessibilityNodeInfo>()
+        val snapshots = mutableListOf<UiNodeSnapshot>()
+        collectSnapshots(root, fgPkg, nodesById, snapshots, depth = 0)
+        val needle = labelOrDesc.trim().lowercase()
+        val match = snapshots.firstOrNull { snap ->
+            PrivacyNodeGuard.checkNode(snap) is GuardDecision.Allowed &&
+                !PromptInjectionSanitizer.isDangerousActionLabel(snap.text ?: snap.contentDescription) &&
+                (snap.text?.lowercase()?.contains(needle) == true ||
+                    snap.contentDescription?.lowercase()?.contains(needle) == true)
+        } ?: return Result.failure(IllegalStateException("Couldn't find \"$labelOrDesc\" on screen."))
+        val target = nodesById[match.id]
+            ?: return Result.failure(IllegalStateException("Target node is no longer available."))
+        val ok = target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        return if (ok) Result.success("Tapped \"${match.text ?: match.contentDescription ?: labelOrDesc}\".")
+        else Result.failure(IllegalStateException("Screen declined the tap action."))
+    }
+
+    /**
+     * Sets text inside an allowed editable node (never password/OTP/sensitive fields).
+     */
+    fun setTextInEditableNode(hintOrDesc: String, value: String): Result<String> {
+        val root = rootInActiveWindow
+            ?: return Result.failure(IllegalStateException("No active screen available."))
+        val fgPkg = root.packageName?.toString().orEmpty()
+        val pkgCheck = PrivacyNodeGuard.checkPackage(fgPkg)
+        if (pkgCheck is GuardDecision.Blocked) {
+            return Result.failure(SecurityException(pkgCheck.reason))
+        }
+        val nodesById = mutableMapOf<String, AccessibilityNodeInfo>()
+        val snapshots = mutableListOf<UiNodeSnapshot>()
+        collectSnapshots(root, fgPkg, nodesById, snapshots, depth = 0)
+        val needle = hintOrDesc.trim().lowercase()
+        val match = snapshots.firstOrNull { snap ->
+            PrivacyNodeGuard.checkNode(snap) is GuardDecision.Allowed &&
+                (snap.hintText?.lowercase()?.contains(needle) == true ||
+                    snap.contentDescription?.lowercase()?.contains(needle) == true ||
+                    snap.text?.lowercase()?.contains(needle) == true)
+        } ?: return Result.failure(IllegalStateException("Couldn't find input field \"$hintOrDesc\"."))
+        val target = nodesById[match.id]
+            ?: return Result.failure(IllegalStateException("Input field is no longer available."))
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+        }
+        val ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        return if (ok) Result.success("Entered text into \"$hintOrDesc\".")
+        else Result.failure(IllegalStateException("Couldn't enter text in that field."))
     }
 
     private fun performGlobal(globalAction: Int, spokenOk: String): Result<String> {

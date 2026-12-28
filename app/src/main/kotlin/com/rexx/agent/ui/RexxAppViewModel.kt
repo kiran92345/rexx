@@ -1,9 +1,19 @@
 package com.rexx.agent.ui
 
+import android.Manifest
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rexx.agent.BuildConfig
+import com.rexx.agent.agent.AgentRunner
+import com.rexx.agent.agent.AgentStepLog
 import com.rexx.agent.core.data.AccountDeletionCoordinator
 import com.rexx.agent.core.data.AuthOutcome
 import com.rexx.agent.core.data.AuthRepository
@@ -11,7 +21,9 @@ import com.rexx.agent.core.data.CloudBackendStatus
 import com.rexx.agent.core.data.CloudSyncRepository
 import com.rexx.agent.core.data.CrashReporter
 import com.rexx.agent.core.data.DataExportSnapshot
+import com.rexx.agent.core.data.FirebaseConfigDiagnostics
 import com.rexx.agent.core.data.HistoryDao
+import com.rexx.agent.core.data.NetworkMonitor
 import com.rexx.agent.core.data.RoutineDao
 import com.rexx.agent.core.data.UserSettingsStore
 import com.rexx.agent.core.data.toEntity
@@ -19,37 +31,49 @@ import com.rexx.agent.core.data.toModel
 import com.rexx.agent.core.model.ActivationMode
 import com.rexx.agent.core.model.AppLanguage
 import com.rexx.agent.core.model.AssistantState
+import com.rexx.agent.core.model.CommandCatalog
 import com.rexx.agent.core.model.CommandSource
 import com.rexx.agent.core.model.HistoryItem
-import com.rexx.agent.core.model.LanguagePackStatus
 import com.rexx.agent.core.model.PermissionItemState
 import com.rexx.agent.core.model.PermissionKind
 import com.rexx.agent.core.model.Routine
 import com.rexx.agent.core.model.RoutineStep
-import com.rexx.agent.core.model.SampleDataSource
 import com.rexx.agent.core.model.SampleDataValidators
 import com.rexx.agent.core.model.ThemeMode
 import com.rexx.agent.core.model.UserSettings
 import com.rexx.agent.core.model.VisualQualityMode
 import com.rexx.agent.core.rules.ContactCandidate
 import com.rexx.agent.core.rules.RuleEngine
+import com.rexx.agent.feature.activation.AssistantOverlayAction
+import com.rexx.agent.feature.activation.AssistantRoleHelper
 import com.rexx.agent.feature.activation.BatteryGuideHelper
+import com.rexx.agent.feature.activation.FollowUpPolicy
+import com.rexx.agent.feature.activation.LockScreenActionDecision
+import com.rexx.agent.feature.activation.LockScreenActionPolicy
+import com.rexx.agent.feature.activation.OemBatteryGuideInfo
+import com.rexx.agent.feature.activation.RexxLiveAssistantBus
 import com.rexx.agent.feature.activation.WakeWordEngine
 import com.rexx.agent.feature.ai.AiProxyResult
+import com.rexx.agent.feature.ai.EmailDraft
 import com.rexx.agent.feature.ai.GeminiProxyClient
 import com.rexx.agent.feature.ai.RoutineMatcher
 import com.rexx.agent.feature.automation.AutomationBridge
 import com.rexx.agent.feature.commands.ExecutionOutcome
 import com.rexx.agent.feature.commands.PendingContactAction
 import com.rexx.agent.feature.commands.SafeCommandExecutor
+import com.rexx.agent.feature.voice.CloudRecordResult
+import com.rexx.agent.feature.voice.CloudVoiceRecorder
 import com.rexx.agent.feature.voice.SpeechEvent
 import com.rexx.agent.feature.voice.SpeechRecognizerController
 import com.rexx.agent.feature.voice.TtsSpeaker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,20 +83,31 @@ import java.util.UUID
 import javax.inject.Inject
 
 data class RexxUiState(
-    val settings: UserSettings = SampleDataSource.initialSettings,
-    val permissions: List<PermissionItemState> = SampleDataSource.initialPermissions,
-    val languagePacks: List<LanguagePackStatus> = SampleDataSource.languagePackStatuses,
-    val routines: List<Routine> = SampleDataSource.initialRoutines,
-    val history: List<HistoryItem> = SampleDataSource.initialHistory,
+    val settings: UserSettings = CommandCatalog.defaultSettings,
+    val permissions: List<PermissionItemState> = CommandCatalog.initialPermissions(),
+    val routines: List<Routine> = emptyList(),
+    val history: List<HistoryItem> = emptyList(),
     val assistantState: AssistantState = AssistantState.IDLE,
     val liveTranscript: String = "",
-    val lastReply: String = SampleDataSource.initialSettings.primaryLanguage.sampleGreeting,
+    val voiceAmplitude: Float = 0f,
+    val followUpActive: Boolean = false,
+    val isLockedScreenMode: Boolean = false,
+    val isDefaultAssistant: Boolean = false,
+    val flavorLabel: String = if (BuildConfig.AUTONOMOUS_AGENT_ENABLED) "Personal Agent" else "Play Safe",
+    val autonomousAgentEnabled: Boolean = BuildConfig.AUTONOMOUS_AGENT_ENABLED,
+    val agentStepLogs: List<AgentStepLog> = emptyList(),
+    val pendingEmailDraft: EmailDraft? = null,
+    val pendingEmailRecipient: String? = null,
+    val lastReply: String = CommandCatalog.defaultSettings.primaryLanguage.sampleGreeting,
     val lastReplyFromAi: Boolean = false,
     val lastReplyReported: Boolean = false,
     val lowEndFallbackActive: Boolean = false,
     val cloudBackendStatus: CloudBackendStatus = CloudBackendStatus.NOT_CONFIGURED,
     val userUid: String? = null,
     val userEmail: String = "Not signed in",
+    val authProviderId: String = "password",
+    val isOnline: Boolean = true,
+    val backendHealthSummary: String = "Checking gateway…",
     val isSignedIn: Boolean = false,
     val isEmailVerified: Boolean = false,
     val authBusy: Boolean = false,
@@ -102,8 +137,11 @@ class RexxAppViewModel @Inject constructor(
     private val commandExecutor: SafeCommandExecutor,
     private val automationBridge: AutomationBridge,
     private val batteryGuideHelper: BatteryGuideHelper,
+    private val assistantRoleHelper: AssistantRoleHelper,
+    private val agentRunner: AgentRunner,
     private val wakeWordEngine: WakeWordEngine,
     private val geminiProxyClient: GeminiProxyClient,
+    private val networkMonitor: NetworkMonitor,
     private val json: Json
 ) : ViewModel() {
 
@@ -113,9 +151,15 @@ class RexxAppViewModel @Inject constructor(
     val uiState: StateFlow<RexxUiState> = _uiState.asStateFlow()
 
     private var simulationJob: Job? = null
+    private var followUpTurnCount: Int = 0
+    private val cloudVoiceRecorder = CloudVoiceRecorder()
+    private val _unlockRequestEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
+    val unlockRequestEvents: SharedFlow<Unit> = _unlockRequestEvents.asSharedFlow()
 
     init {
         observeLocalAndAuth()
+        observeOverlayBusActions()
+        refreshAssistantRoleStatus()
     }
 
     private fun observeLocalAndAuth() {
@@ -137,11 +181,7 @@ class RexxAppViewModel @Inject constructor(
         }
         viewModelScope.launch {
             routineDao.observeAll().collect { entities ->
-                if (entities.isEmpty()) {
-                    _uiState.update { it.copy(routines = SampleDataSource.initialRoutines) }
-                } else {
-                    _uiState.update { it.copy(routines = entities.map { e -> e.toModel(json) }) }
-                }
+                _uiState.update { it.copy(routines = entities.map { e -> e.toModel(json) }) }
             }
         }
         viewModelScope.launch {
@@ -156,10 +196,40 @@ class RexxAppViewModel @Inject constructor(
                         cloudBackendStatus = authRepository.backendStatus,
                         userUid = user?.uid,
                         userEmail = user?.email ?: "Not signed in",
+                        authProviderId = user?.providerId ?: "password",
                         isSignedIn = user != null,
                         isEmailVerified = user?.isEmailVerified ?: false
                     )
                 }
+            }
+        }
+        viewModelScope.launch {
+            networkMonitor.isOnline.collect { online ->
+                _uiState.update { it.copy(isOnline = online) }
+                crashReporter.setDiagnosticKey("online", online.toString())
+                if (online) refreshBackendHealth()
+            }
+        }
+        viewModelScope.launch {
+            agentRunner.stepLogs.collect { logs ->
+                _uiState.update { it.copy(agentStepLogs = logs) }
+            }
+        }
+        viewModelScope.launch {
+            cloudVoiceRecorder.amplitude.collect { amp ->
+                _uiState.update { it.copy(voiceAmplitude = amp) }
+                RexxLiveAssistantBus.updateAmplitude(amp)
+            }
+        }
+        viewModelScope.launch {
+            _uiState.collect { st ->
+                RexxLiveAssistantBus.updateState(
+                    assistantState = st.assistantState,
+                    amplitude = st.voiceAmplitude,
+                    statusLabel = st.lastReply.take(72),
+                    followUpActive = st.followUpActive,
+                    isLockedScreen = st.isLockedScreenMode
+                )
             }
         }
         viewModelScope.launch {
@@ -235,8 +305,37 @@ class RexxAppViewModel @Inject constructor(
         }
     }
 
+    private fun observeOverlayBusActions() {
+        viewModelScope.launch {
+            RexxLiveAssistantBus.actions.collect { action ->
+                when (action) {
+                    AssistantOverlayAction.ToggleListening -> {
+                        if (_uiState.value.assistantState == AssistantState.LISTENING) {
+                            rexStop()
+                        } else {
+                            startLiveListening()
+                        }
+                    }
+                    AssistantOverlayAction.StopAll -> rexStop()
+                    AssistantOverlayAction.RequestUnlock -> _unlockRequestEvents.tryEmit(Unit)
+                    AssistantOverlayAction.DismissOverlay -> Unit
+                }
+            }
+        }
+    }
+
     fun getBatteryOptimizationIntent() = batteryGuideHelper.buildBatteryOptimizationSettingsIntent()
+    fun getBestOemBatteryIntent() = batteryGuideHelper.buildBestOemBatteryIntent()
+    fun getAppDetailsIntent() = batteryGuideHelper.buildAppDetailsSettingsIntent()
+    fun getCurrentOemBatteryGuide(): OemBatteryGuideInfo = batteryGuideHelper.currentOemGuide()
     fun isBatteryUnrestricted(): Boolean = batteryGuideHelper.isIgnoringBatteryOptimizations()
+    fun getDefaultAssistantIntent() = assistantRoleHelper.buildRequestAssistantRoleIntent()
+    fun refreshAssistantRoleStatus() {
+        _uiState.update { it.copy(isDefaultAssistant = assistantRoleHelper.isDefaultAssistant()) }
+    }
+    fun updateLockScreenState(isLocked: Boolean) {
+        _uiState.update { it.copy(isLockedScreenMode = isLocked) }
+    }
 
     fun setSpeechRate(rate: Float) =
         persistSettings(_uiState.value.settings.copy(speechRate = rate.coerceIn(0.6f, 1.8f)))
@@ -268,43 +367,82 @@ class RexxAppViewModel @Inject constructor(
         }
     }
 
-    fun requestSamplePermissionToggle(kind: PermissionKind) {
-        val current = _uiState.value.permissions.firstOrNull { it.kind == kind } ?: return
+    fun requestDisclosureIfNeeded(kind: PermissionKind): Boolean {
+        val current = _uiState.value.permissions.firstOrNull { it.kind == kind } ?: return false
         if (!current.granted && kind.requiresDisclosure && !current.disclosureAccepted) {
             _uiState.update { it.copy(pendingDisclosure = kind) }
-            return
+            return true
         }
-        togglePermission(kind, disclosureAccepted = current.disclosureAccepted)
+        return false
     }
 
-    fun refreshLivePermissionStatuses() {
+    fun getRuntimePermissionName(kind: PermissionKind): String? = when (kind) {
+        PermissionKind.MICROPHONE -> Manifest.permission.RECORD_AUDIO
+        PermissionKind.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.POST_NOTIFICATIONS
+        } else null
+        PermissionKind.CONTACTS -> Manifest.permission.READ_CONTACTS
+        PermissionKind.CAMERA -> Manifest.permission.CAMERA
+        PermissionKind.LOCATION -> Manifest.permission.ACCESS_COARSE_LOCATION
+        else -> null
+    }
+
+    fun refreshLivePermissionStatuses(context: Context? = null) {
         val a11y = automationBridge.isAccessibilityEnabled()
         val notifAccess = automationBridge.isNotificationListenerEnabled()
         val overlay = batteryGuideHelper.canDrawOverlays()
         _uiState.update { state ->
             state.copy(
                 permissions = state.permissions.map { item ->
-                    when (item.kind) {
-                        PermissionKind.ACCESSIBILITY -> item.copy(granted = a11y)
-                        PermissionKind.NOTIFICATION_ACCESS -> item.copy(granted = notifAccess)
-                        PermissionKind.OVERLAY -> item.copy(granted = overlay)
-                        else -> item
+                    val liveGranted = when (item.kind) {
+                        PermissionKind.ACCESSIBILITY -> a11y
+                        PermissionKind.NOTIFICATION_ACCESS -> notifAccess
+                        PermissionKind.OVERLAY -> overlay
+                        PermissionKind.WRITE_SETTINGS -> context?.let { Settings.System.canWrite(it) } ?: item.granted
+                        PermissionKind.MICROPHONE -> context?.let {
+                            ContextCompat.checkSelfPermission(it, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                        } ?: item.granted
+                        PermissionKind.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            context?.let {
+                                ContextCompat.checkSelfPermission(it, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                            } ?: item.granted
+                        } else true
+                        PermissionKind.CONTACTS -> context?.let {
+                            ContextCompat.checkSelfPermission(it, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+                        } ?: item.granted
+                        PermissionKind.CAMERA -> context?.let {
+                            ContextCompat.checkSelfPermission(it, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                        } ?: item.granted
+                        PermissionKind.LOCATION -> context?.let {
+                            ContextCompat.checkSelfPermission(it, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        } ?: item.granted
                     }
+                    item.copy(granted = liveGranted)
                 }
             )
         }
     }
 
-    fun getSpecialAccessIntent(kind: PermissionKind) = when (kind) {
+    fun getSpecialAccessIntent(kind: PermissionKind, packageName: String? = null): Intent? = when (kind) {
         PermissionKind.ACCESSIBILITY -> automationBridge.buildAccessibilitySettingsIntent()
         PermissionKind.NOTIFICATION_ACCESS -> automationBridge.buildNotificationAccessSettingsIntent()
         PermissionKind.OVERLAY -> batteryGuideHelper.buildOverlaySettingsIntent()
+        PermissionKind.WRITE_SETTINGS -> Intent(
+            Settings.ACTION_MANAGE_WRITE_SETTINGS,
+            Uri.parse("package:${packageName.orEmpty()}")
+        ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         else -> null
     }
 
     fun acceptDisclosure(kind: PermissionKind) {
-        _uiState.update { it.copy(pendingDisclosure = null) }
-        togglePermission(kind, disclosureAccepted = true)
+        _uiState.update { state ->
+            state.copy(
+                pendingDisclosure = null,
+                permissions = state.permissions.map { item ->
+                    if (item.kind == kind) item.copy(disclosureAccepted = true) else item
+                }
+            )
+        }
     }
 
     fun dismissDisclosure() {
@@ -312,25 +450,6 @@ class RexxAppViewModel @Inject constructor(
             it.copy(
                 pendingDisclosure = null,
                 snackbarMessage = "Declined. REXX continues in limited mode."
-            )
-        }
-    }
-
-    private fun togglePermission(kind: PermissionKind, disclosureAccepted: Boolean) {
-        _uiState.update { state ->
-            val updated = state.permissions.map { item ->
-                if (item.kind == kind) {
-                    item.copy(granted = !item.granted, disclosureAccepted = disclosureAccepted)
-                } else item
-            }
-            val nowGranted = updated.first { it.kind == kind }.granted
-            state.copy(
-                permissions = updated,
-                snackbarMessage = if (nowGranted) {
-                    "${kind.title} enabled (live system wiring in Phases 3–4)"
-                } else {
-                    "${kind.title} turned off"
-                }
             )
         }
     }
@@ -512,6 +631,19 @@ class RexxAppViewModel @Inject constructor(
         }
     }
 
+    fun reauthenticateWithGoogleAndDelete(activity: Activity, onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            when (val reauth = authRepository.reauthenticateWithGoogle(activity, BuildConfig.GOOGLE_WEB_CLIENT_ID)) {
+                is AuthOutcome.Error -> {
+                    _uiState.update { it.copy(snackbarMessage = reauth.message) }
+                    return@launch
+                }
+                AuthOutcome.NotConfigured, is AuthOutcome.Success -> Unit
+            }
+            deleteAccountAndData(onDeleted)
+        }
+    }
+
     fun deleteAccountAndData(onDeleted: () -> Unit) {
         viewModelScope.launch {
             when (val res = accountDeletionCoordinator.deleteAccountAndData()) {
@@ -571,83 +703,137 @@ class RexxAppViewModel @Inject constructor(
         _uiState.update { it.copy(exportedJsonPreview = null) }
     }
 
-    fun setAssistantPreviewState(state: AssistantState) {
-        simulationJob?.cancel()
-        val lang = _uiState.value.settings.primaryLanguage
-        val (transcript, reply, fromAi) = when (state) {
-            AssistantState.IDLE -> Triple("", lang.sampleGreeting, false)
-            AssistantState.LISTENING -> Triple(
-                SampleDataSource.commandExamples.first().phrases[lang].orEmpty(),
-                "Listening in ${lang.englishName}…",
-                false
-            )
-            AssistantState.THINKING -> Triple(
-                SampleDataSource.commandExamples.first().phrases[lang].orEmpty(),
-                "Matching your command locally first…",
-                false
-            )
-            AssistantState.SPEAKING -> Triple(
-                SampleDataSource.commandExamples[5].phrases[lang].orEmpty(),
-                "Opening Clock to set your 6:30 AM alarm.",
-                false
-            )
-            AssistantState.SUCCESS -> Triple(
-                "Can you wake me before lunch?",
-                "I matched that to an alarm command. Pick a time to continue.",
-                true
-            )
-            AssistantState.ERROR -> Triple(
-                "Open PhonePe and pay 500",
-                "Blocked: REXX never accesses banking, UPI, or payment apps.",
-                false
-            )
-        }
-        _uiState.update {
-            it.copy(
-                assistantState = state,
-                liveTranscript = transcript,
-                lastReply = reply,
-                lastReplyFromAi = fromAi,
-                lastReplyReported = false
-            )
-        }
-    }
-
-    fun startLiveListening() {
+    fun startLiveListening(isFollowUp: Boolean = false) {
         ttsSpeaker.stop()
         simulationJob?.cancel()
+        cloudVoiceRecorder.cancel()
+        if (!isFollowUp) {
+            followUpTurnCount = 0
+        }
         val lang = _uiState.value.settings.primaryLanguage
+        val workerUrl = BuildConfig.WORKER_BASE_URL.trim()
         _uiState.update {
             it.copy(
                 assistantState = AssistantState.LISTENING,
                 liveTranscript = "",
-                lastReply = "Listening in ${lang.englishName}…",
+                followUpActive = isFollowUp,
+                lastReply = if (isFollowUp) "Listening for follow-up…" else "Listening… speak in any supported language.",
                 disambiguationOptions = emptyList(),
                 disambiguationPrompt = null,
                 pendingContactAction = null
             )
         }
+
+        // Primary v2 path: RAM-only PCM capture + VAD + Cloud STT (Gemini -> Groq Whisper fallback)
+        if (workerUrl.isNotEmpty() && _uiState.value.isOnline) {
+            val initialSilenceMs = if (isFollowUp) FollowUpPolicy.FOLLOW_UP_SILENCE_TIMEOUT_MS else 5_500L
+            simulationJob = viewModelScope.launch {
+                when (val rec = cloudVoiceRecorder.recordUtterance(initialSilenceTimeoutMs = initialSilenceMs)) {
+                    is CloudRecordResult.Captured -> {
+                        _uiState.update {
+                            it.copy(assistantState = AssistantState.THINKING, lastReply = "Transcribing & detecting language…")
+                        }
+                        val stt = geminiProxyClient.transcribeAudio(workerUrl, rec.wavBytes)
+                        stt.fold(
+                            onSuccess = { res ->
+                                if (res.text.isBlank()) {
+                                    followUpTurnCount = 0
+                                    _uiState.update {
+                                        it.copy(
+                                            assistantState = AssistantState.IDLE,
+                                            followUpActive = false,
+                                            lastReply = "I didn't catch anything. Tap the circle to try again."
+                                        )
+                                    }
+                                } else {
+                                    setLanguage(res.language)
+                                    executeSpokenCommand(res.text, detectedLanguage = res.language, fromVoiceTurn = true)
+                                }
+                            },
+                            onFailure = { e ->
+                                followUpTurnCount = 0
+                                _uiState.update {
+                                    it.copy(
+                                        assistantState = AssistantState.ERROR,
+                                        followUpActive = false,
+                                        lastReply = e.message ?: "Cloud transcription unavailable."
+                                    )
+                                }
+                            }
+                        )
+                    }
+                    CloudRecordResult.NoSpeechDetected -> {
+                        // Auto-close follow-up window quietly on silence.
+                        followUpTurnCount = 0
+                        _uiState.update {
+                            it.copy(
+                                assistantState = AssistantState.IDLE,
+                                followUpActive = false,
+                                lastReply = if (isFollowUp) "Follow-up closed. Tap the circle when you need me."
+                                else "Didn't hear anything — tap the circle when ready."
+                            )
+                        }
+                    }
+                    CloudRecordResult.Cancelled -> Unit
+                    is CloudRecordResult.Error -> {
+                        followUpTurnCount = 0
+                        _uiState.update {
+                            it.copy(
+                                assistantState = AssistantState.ERROR,
+                                followUpActive = false,
+                                lastReply = rec.message
+                            )
+                        }
+                    }
+                }
+            }
+            return
+        }
+
+        // Fallback when Worker URL is not yet deployed (zero offline-pack download prompts).
         speechController.startListening(
             language = lang,
-            onResult = { transcript -> executeSpokenCommand(transcript) },
-            onError = { message, missingPack ->
+            onResult = { transcript -> executeSpokenCommand(transcript, detectedLanguage = lang, fromVoiceTurn = true) },
+            onError = { message ->
+                followUpTurnCount = 0
                 _uiState.update {
                     it.copy(
                         assistantState = AssistantState.ERROR,
-                        lastReply = message,
-                        snackbarMessage = if (missingPack) {
-                            "Install the offline ${lang.englishName} speech pack in Settings."
-                        } else null
+                        followUpActive = false,
+                        lastReply = message
                     )
                 }
             }
         )
     }
 
-    fun executeSpokenCommand(rawText: String) {
-        simulationJob?.cancel()
+    fun executeSpokenCommand(
+        rawText: String,
+        detectedLanguage: AppLanguage? = null,
+        fromVoiceTurn: Boolean = false
+    ) {
+        if (FollowUpPolicy.isExitPhrase(rawText)) {
+            rexStop()
+            return
+        }
         val stateSnap = _uiState.value
-        val lang = stateSnap.settings.primaryLanguage
+        val lang = detectedLanguage ?: stateSnap.settings.primaryLanguage
+        // Enforce lock-screen privacy policy: never run private commands while locked.
+        if (LockScreenActionPolicy.evaluate(stateSnap.isLockedScreenMode, rawText) == LockScreenActionDecision.REQUIRE_UNLOCK) {
+            val unlockMsg = "Please unlock your phone first to run that private action."
+            _uiState.update {
+                it.copy(
+                    assistantState = AssistantState.ERROR,
+                    followUpActive = false,
+                    liveTranscript = rawText,
+                    lastReply = unlockMsg
+                )
+            }
+            ttsSpeaker.speak(unlockMsg, lang, stateSnap.settings.speechRate, stateSnap.settings.speechPitch)
+            _unlockRequestEvents.tryEmit(Unit)
+            return
+        }
+        simulationJob?.cancel()
         // Match user-defined fixed-step routine before single command parsing
         val matchedRoutine = RoutineMatcher.findMatchingRoutine(rawText, stateSnap.routines)
         if (matchedRoutine != null) {
@@ -662,6 +848,7 @@ class RexxAppViewModel @Inject constructor(
                 it.copy(
                     assistantState = AssistantState.THINKING,
                     liveTranscript = rawText,
+                    followUpActive = false,
                     lastReply = "Matching command in ${lang.englishName}…",
                     disambiguationOptions = emptyList(),
                     disambiguationPrompt = null,
@@ -683,9 +870,17 @@ class RexxAppViewModel @Inject constructor(
                         onFailure = { ExecutionOutcome.Spoken(it.message ?: "Notification Access is off.", false) }
                     )
                 }
+                is com.rexx.agent.core.rules.RexxCommand.DraftEmail -> {
+                    handleDraftEmail(parsed.recipientQuery, parsed.concern, lang)
+                    return@launch
+                }
+                com.rexx.agent.core.rules.RexxCommand.ConfirmSendDraft -> {
+                    confirmSendPendingEmail()
+                    return@launch
+                }
                 else -> commandExecutor.execute(parsed, lang, stateSnap.settings.manualCity)
             }
-            applyExecutionOutcome(rawText, lang, outcome)
+            applyExecutionOutcome(rawText, lang, outcome, fromVoiceTurn = fromVoiceTurn)
         }
     }
 
@@ -779,7 +974,8 @@ class RexxAppViewModel @Inject constructor(
     private suspend fun applyExecutionOutcome(
         transcript: String,
         lang: AppLanguage,
-        outcome: ExecutionOutcome
+        outcome: ExecutionOutcome,
+        fromVoiceTurn: Boolean = false
     ) {
         when (outcome) {
             is ExecutionOutcome.Spoken -> {
@@ -806,10 +1002,23 @@ class RexxAppViewModel @Inject constructor(
                     rate = _uiState.value.settings.speechRate,
                     pitch = _uiState.value.settings.speechPitch,
                     onDone = {
-                        _uiState.update { cur ->
-                            if (cur.assistantState == AssistantState.SPEAKING) {
-                                cur.copy(assistantState = AssistantState.SUCCESS)
-                            } else cur
+                        val openFollowUp = fromVoiceTurn && FollowUpPolicy.shouldOpenFollowUp(
+                            completedTurnCount = followUpTurnCount,
+                            lastCommandSucceeded = outcome.succeeded,
+                            hasMicPermission = true,
+                            userCancelled = false,
+                            isSpeakingPrompt = false
+                        )
+                        if (openFollowUp) {
+                            followUpTurnCount += 1
+                            startLiveListening(isFollowUp = true)
+                        } else {
+                            followUpTurnCount = 0
+                            _uiState.update { cur ->
+                                if (cur.assistantState == AssistantState.SPEAKING) {
+                                    cur.copy(assistantState = AssistantState.SUCCESS, followUpActive = false)
+                                } else cur
+                            }
                         }
                     }
                 )
@@ -938,7 +1147,7 @@ class RexxAppViewModel @Inject constructor(
         }
     }
 
-    fun runSampleVoiceCycle(customPhrase: String? = null) {
+    fun executeOrListen(customPhrase: String? = null) {
         if (!customPhrase.isNullOrBlank()) {
             executeSpokenCommand(customPhrase)
         } else {
@@ -948,11 +1157,15 @@ class RexxAppViewModel @Inject constructor(
 
     fun rexStop() {
         simulationJob?.cancel()
+        agentRunner.cancel()
+        followUpTurnCount = 0
+        cloudVoiceRecorder.cancel()
         speechController.stop()
         ttsSpeaker.stop()
         _uiState.update {
             it.copy(
                 assistantState = AssistantState.IDLE,
+                followUpActive = false,
                 liveTranscript = "",
                 lastReply = "Stopped immediately.",
                 lastReplyFromAi = false,
@@ -961,6 +1174,135 @@ class RexxAppViewModel @Inject constructor(
                 pendingContactAction = null,
                 snackbarMessage = "Cancelled active command."
             )
+        }
+    }
+
+    private suspend fun handleDraftEmail(
+        recipientQuery: String?,
+        concern: String,
+        lang: AppLanguage
+    ) {
+        val workerUrl = BuildConfig.WORKER_BASE_URL.trim()
+        _uiState.update {
+            it.copy(assistantState = AssistantState.THINKING, lastReply = "Drafting a professional email…")
+        }
+        val draft: EmailDraft = if (workerUrl.isNotEmpty() && _uiState.value.isOnline) {
+            geminiProxyClient.draftEmail(
+                workerBaseUrl = workerUrl,
+                concern = concern,
+                targetLanguage = lang.englishName,
+                recipientName = recipientQuery.orEmpty()
+            ).getOrElse {
+                buildLocalProfessionalEmailDraft(recipientQuery, concern, lang)
+            }
+        } else {
+            buildLocalProfessionalEmailDraft(recipientQuery, concern, lang)
+        }
+        val openOutcome = commandExecutor.openEmailDraft(
+            recipientEmail = recipientQuery?.takeIf { it.contains("@") },
+            subject = draft.subject,
+            formattedBody = draft.toFormattedBody()
+        )
+        val hint = if (agentRunner.isAutonomousEnabled) {
+            "Say \"send\" to send it, or edit it in your mail app."
+        } else {
+            "Review and tap Send in your mail app."
+        }
+        val spoken = ((openOutcome as? ExecutionOutcome.Spoken)?.message ?: "Draft prepared.") + " " + hint
+        _uiState.update {
+            it.copy(
+                assistantState = AssistantState.SUCCESS,
+                pendingEmailDraft = draft,
+                pendingEmailRecipient = recipientQuery,
+                lastReply = spoken,
+                lastReplyFromAi = draft.provider != "local-template"
+            )
+        }
+        ttsSpeaker.speak(spoken, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
+    }
+
+    private fun buildLocalProfessionalEmailDraft(
+        recipient: String?,
+        concern: String,
+        lang: AppLanguage
+    ): EmailDraft {
+        val cleaned = concern.trim().replaceFirstChar { it.uppercase() }
+        val subject = cleaned.take(64).trimEnd('.', '!', '?')
+        val greeting = if (!recipient.isNullOrBlank()) "Dear ${recipient.trim()}," else "Dear Sir/Madam,"
+        return when (lang) {
+            AppLanguage.TELUGU -> EmailDraft(
+                subject = subject,
+                greeting = if (!recipient.isNullOrBlank()) "గౌరవనీయులైన ${recipient.trim()} గారికి," else "నమస్కారం,",
+                body = "$cleaned గురించి మీ దృష్టికి తీసుకురావడానికి ఈ ఇమెయిల్ రాస్తున్నాను. దయచేసి మీ సౌకర్యార్థం స్పందించగలరు.",
+                signOff = "భవదీయులు,",
+                provider = "local-template"
+            )
+            AppLanguage.HINDI -> EmailDraft(
+                subject = subject,
+                greeting = if (!recipient.isNullOrBlank()) "प्रिय ${recipient.trim()}," else "महोदय/महोदया,",
+                body = "मैं यह ईमेल $cleaned के संबंध में लिख रहा/रही हूँ। कृपया इस विषय पर उचित कार्रवाई कर अवगत कराएँ।",
+                signOff = "सादर,",
+                provider = "local-template"
+            )
+            else -> EmailDraft(
+                subject = subject,
+                greeting = greeting,
+                body = "I am writing to share an update regarding: $cleaned. Please let me know if you need any additional information or next steps.",
+                signOff = "Best regards,",
+                provider = "local-template"
+            )
+        }
+    }
+
+    fun openPendingEmailInMailApp() {
+        val draft = _uiState.value.pendingEmailDraft ?: return
+        val outcome = commandExecutor.openEmailDraft(
+            recipientEmail = _uiState.value.pendingEmailRecipient?.takeIf { it.contains("@") },
+            subject = draft.subject,
+            formattedBody = draft.toFormattedBody()
+        )
+        if (outcome is ExecutionOutcome.Spoken) {
+            showMessage(outcome.message)
+        }
+    }
+
+    fun confirmSendPendingEmail() {
+        val draft = _uiState.value.pendingEmailDraft
+        if (draft == null) {
+            showMessage("No email draft is open right now.")
+            return
+        }
+        viewModelScope.launch {
+            val res = agentRunner.trySendPreparedEmail(draft.subject)
+            _uiState.update {
+                it.copy(
+                    assistantState = if (res.succeeded) AssistantState.SUCCESS else AssistantState.IDLE,
+                    lastReply = res.summary,
+                    pendingEmailDraft = if (res.succeeded) null else it.pendingEmailDraft,
+                    snackbarMessage = res.summary
+                )
+            }
+            val lang = _uiState.value.settings.primaryLanguage
+            ttsSpeaker.speak(res.summary, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
+        }
+    }
+
+    fun dismissPendingEmailDraft() {
+        _uiState.update { it.copy(pendingEmailDraft = null, pendingEmailRecipient = null) }
+    }
+
+    fun runAutonomousGoal(goal: String) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(assistantState = AssistantState.THINKING, lastReply = "Planning steps for \"$goal\"…")
+            }
+            val res = agentRunner.runGoal(goal)
+            _uiState.update {
+                it.copy(
+                    assistantState = if (res.succeeded) AssistantState.SUCCESS else AssistantState.ERROR,
+                    lastReply = res.summary
+                )
+            }
         }
     }
 
@@ -1055,19 +1397,15 @@ class RexxAppViewModel @Inject constructor(
         }
     }
 
-    fun simulateLanguagePackDownload(language: AppLanguage) {
-        _uiState.update { state ->
-            state.copy(
-                languagePacks = ttsSpeaker.checkLanguagePackStatuses(),
-                snackbarMessage = "Choose ${language.englishName} in the system voice data installer."
-            )
-        }
-    }
-
-    fun getInstallVoicePackIntent() = ttsSpeaker.buildInstallVoiceDataIntent()
-
     fun showMessage(message: String) {
         _uiState.update { it.copy(snackbarMessage = message) }
+    }
+
+    fun refreshBackendHealth() {
+        viewModelScope.launch {
+            val status = geminiProxyClient.checkHealth(BuildConfig.WORKER_BASE_URL)
+            _uiState.update { it.copy(backendHealthSummary = status.summary) }
+        }
     }
 
     fun clearSnackbar() {

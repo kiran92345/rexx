@@ -138,7 +138,7 @@ fun RexxNeuButton(
     enabled: Boolean = true,
     cornerRadius: Dp = 18.dp,
     containerColor: Color = RexxThemeDefaults.colors.neuElevated,
-    accentRim: Color? = RexxThemeDefaults.colors.accentEmerald.copy(alpha = 0.45f),
+    accentRim: Color? = RexxThemeDefaults.colors.accentPrimary.copy(alpha = 0.50f),
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
     content: @Composable BoxScope.() -> Unit
 ) {

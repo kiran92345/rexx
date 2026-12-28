@@ -70,6 +70,13 @@ sealed interface RexxCommand {
     @Serializable data class OpenPanel(val panel: SettingsPanelKind) : RexxCommand
     @Serializable data class MapsNavigate(val destination: String) : RexxCommand
     @Serializable data class WebSearch(val query: String) : RexxCommand
+    @Serializable data class InAppSearch(val appQuery: String, val query: String) : RexxCommand
+    @Serializable data class DraftEmail(
+        val recipientQuery: String? = null,
+        val concern: String,
+        val targetLanguage: String? = null
+    ) : RexxCommand
+    @Serializable data object ConfirmSendDraft : RexxCommand
     @Serializable data class GetWeather(val city: String? = null) : RexxCommand
     @Serializable data object ReadNotifications : RexxCommand
     @Serializable data object OpenCamera : RexxCommand

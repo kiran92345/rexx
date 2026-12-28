@@ -37,6 +37,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "dist"
+    productFlavors {
+        create("personal") {
+            dimension = "dist"
+            versionNameSuffix = "-personal"
+            buildConfigField("String", "FLAVOR_NAME", "\"personal\"")
+            buildConfigField("Boolean", "AUTONOMOUS_AGENT_ENABLED", "true")
+            resValue("string", "app_name", "REXX Personal")
+        }
+        create("play") {
+            dimension = "dist"
+            versionNameSuffix = "-play"
+            buildConfigField("String", "FLAVOR_NAME", "\"play\"")
+            buildConfigField("Boolean", "AUTONOMOUS_AGENT_ENABLED", "false")
+            resValue("string", "app_name", "REXX")
+        }
+    }
+
     val keystorePropsFile = rootProject.file("keystore.properties")
     val keystoreProps = Properties()
     val hasReleaseKeystore = if (keystorePropsFile.exists()) {
@@ -74,6 +92,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     compileOptions {

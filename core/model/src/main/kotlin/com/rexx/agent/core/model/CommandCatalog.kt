@@ -1,33 +1,16 @@
 package com.rexx.agent.core.model
 
 /**
- * Typed sample dataset used strictly for Phase 1 UI preview and verification.
- * Replaced incrementally by Room, DataStore, Firebase, and live device checks in Phases 2–6.
+ * Production multilingual command reference catalog used by Command Library
+ * and Home suggested-command chips. Contains zero demo/fake history or routines.
  */
-object SampleDataSource {
+object CommandCatalog {
 
-    val initialSettings = UserSettings()
+    val defaultSettings: UserSettings = UserSettings()
 
-    val initialPermissions: List<PermissionItemState> = listOf(
-        PermissionItemState(PermissionKind.MICROPHONE, granted = true),
-        PermissionItemState(PermissionKind.NOTIFICATIONS, granted = true),
-        PermissionItemState(PermissionKind.CONTACTS, granted = false),
-        PermissionItemState(PermissionKind.CAMERA, granted = false),
-        PermissionItemState(PermissionKind.OVERLAY, granted = false),
-        PermissionItemState(PermissionKind.WRITE_SETTINGS, granted = false),
-        PermissionItemState(PermissionKind.LOCATION, granted = false),
-        PermissionItemState(PermissionKind.NOTIFICATION_ACCESS, granted = false),
-        PermissionItemState(PermissionKind.ACCESSIBILITY, granted = false)
-    )
-
-    val languagePackStatuses: List<LanguagePackStatus> = listOf(
-        LanguagePackStatus(AppLanguage.ENGLISH, speechPackInstalled = true, voicePackInstalled = true),
-        LanguagePackStatus(AppLanguage.TELUGU, speechPackInstalled = true, voicePackInstalled = false),
-        LanguagePackStatus(AppLanguage.HINDI, speechPackInstalled = true, voicePackInstalled = true),
-        LanguagePackStatus(AppLanguage.KANNADA, speechPackInstalled = false, voicePackInstalled = false),
-        LanguagePackStatus(AppLanguage.MALAYALAM, speechPackInstalled = false, voicePackInstalled = false),
-        LanguagePackStatus(AppLanguage.TAMIL, speechPackInstalled = true, voicePackInstalled = false)
-    )
+    /** Initial permission state before live OS permission checks run on resume. */
+    fun initialPermissions(): List<PermissionItemState> =
+        PermissionKind.entries.map { PermissionItemState(kind = it, granted = false) }
 
     val commandExamples: List<CommandExample> = listOf(
         CommandExample(
@@ -79,7 +62,7 @@ object SampleDataSource {
             category = CommandCategory.COMMUNICATION,
             title = "Send WhatsApp or SMS",
             usesIntentOnly = true,
-            note = "Opens composer pre-filled (Play-safe)",
+            note = "Opens composer pre-filled",
             phrases = mapOf(
                 AppLanguage.ENGLISH to "Message Ravi on WhatsApp I am reaching in 10 minutes",
                 AppLanguage.TELUGU to "రవికి WhatsApp‌లో నేను 10 నిమిషాల్లో వస్తున్నాను అని మెసేజ్ చేయి",
@@ -87,6 +70,21 @@ object SampleDataSource {
                 AppLanguage.KANNADA to "ರವಿಗೆ WhatsApp ನಲ್ಲಿ ನಾನು 10 ನಿಮಿಷಗಳಲ್ಲಿ ಬರುತ್ತಿದ್ದೇನೆ ಎಂದು ಸಂದೇಶ ಕಳುಹಿಸಿ",
                 AppLanguage.MALAYALAM to "രവിക്ക് WhatsApp-ൽ ഞാൻ 10 മിനിറ്റിനുള്ളിൽ എത്തുമെന്ന് സന്ദേശം അയയ്ക്കൂ",
                 AppLanguage.TAMIL to "ரவிக்கு WhatsApp-ல் நான் 10 நிமிடத்தில் வருகிறேன் என்று செய்தி அனுப்பு"
+            )
+        ),
+        CommandExample(
+            id = "draft_email",
+            category = CommandCategory.COMMUNICATION,
+            title = "Draft a professional email",
+            usesIntentOnly = true,
+            note = "Opens pre-filled mail draft",
+            phrases = mapOf(
+                AppLanguage.ENGLISH to "Draft a formal email to Priya about leave tomorrow",
+                AppLanguage.TELUGU to "ప్రియకు రేపు సెలవు గురించి ఫార్మల్ ఇమెయిల్ రాయి",
+                AppLanguage.HINDI to "प्रिया को कल की छुट्टी के बारे में ईमेल लिखो",
+                AppLanguage.KANNADA to "ಪ್ರಿಯಾಗೆ ನಾಳೆ ರಜೆ ಬಗ್ಗೆ ಇಮೇಲ್ ಬರೆಯಿರಿ",
+                AppLanguage.MALAYALAM to "പ്രിയയ്ക്ക് നാളത്തെ അവധിയെക്കുറിച്ച് ഇമെയിൽ എഴുതൂ",
+                AppLanguage.TAMIL to "பிரியாவுக்கு நாளை விடுப்பு குறித்து மின்னஞ்சல் எழுது"
             )
         ),
         CommandExample(
@@ -101,6 +99,21 @@ object SampleDataSource {
                 AppLanguage.KANNADA to "YouTube ನಲ್ಲಿ ಕನ್ನಡ ಹಾಡುಗಳನ್ನು ಪ್ಲೇ ಮಾಡಿ",
                 AppLanguage.MALAYALAM to "YouTube-ൽ മലയാളം പാട്ടുകൾ പ്ലേ ചെയ്യൂ",
                 AppLanguage.TAMIL to "YouTube-ல் இளையராஜா பாடல்களை இயக்கு"
+            )
+        ),
+        CommandExample(
+            id = "in_app_search",
+            category = CommandCategory.INFO,
+            title = "Search inside apps",
+            usesIntentOnly = true,
+            note = "Never completes purchases automatically",
+            phrases = mapOf(
+                AppLanguage.ENGLISH to "Search wireless earbuds on Flipkart",
+                AppLanguage.TELUGU to "Flipkart లో wireless earbuds వెతుకు",
+                AppLanguage.HINDI to "Flipkart पर wireless earbuds खोजो",
+                AppLanguage.KANNADA to "Flipkart ನಲ್ಲಿ wireless earbuds ಹುಡುಕಿ",
+                AppLanguage.MALAYALAM to "Flipkart-ൽ wireless earbuds തിരയൂ",
+                AppLanguage.TAMIL to "Flipkart-ல் wireless earbuds தேடு"
             )
         ),
         CommandExample(
@@ -176,96 +189,5 @@ object SampleDataSource {
                 AppLanguage.TAMIL to "ரெக்ஸ் நிறுத்து"
             )
         )
-    )
-
-    val initialRoutines: List<Routine> = listOf(
-        Routine(
-            id = "r_morning",
-            name = "Morning Start",
-            triggerPhrase = "Good morning Rex",
-            language = AppLanguage.ENGLISH,
-            steps = listOf(
-                RoutineStep("s1", "Turn off flashlight", "flashlight.off"),
-                RoutineStep("s2", "Set media volume to 60%", "volume.media=60"),
-                RoutineStep("s3", "Check today's weather", "weather.current")
-            )
-        ),
-        Routine(
-            id = "r_commute",
-            name = "Office Commute",
-            triggerPhrase = "ఆఫీస్‌కు వెళ్తున్నా",
-            language = AppLanguage.TELUGU,
-            steps = listOf(
-                RoutineStep("s4", "Open Maps to Office", "maps.navigate:Office"),
-                RoutineStep("s5", "Open YouTube Music", "app.open:YouTube Music"),
-                RoutineStep("s6", "Increase brightness to 85%", "brightness=85")
-            )
-        ),
-        Routine(
-            id = "r_night",
-            name = "Night Wind Down",
-            triggerPhrase = "Night mode",
-            language = AppLanguage.ENGLISH,
-            steps = listOf(
-                RoutineStep("s7", "Lower brightness to 15%", "brightness=15"),
-                RoutineStep("s8", "Mute media volume", "volume.media=0"),
-                RoutineStep("s9", "Set 6:30 AM alarm", "alarm.set:06:30")
-            )
-        )
-    )
-
-    val initialHistory: List<HistoryItem> = listOf(
-        HistoryItem(
-            id = "h1",
-            transcript = "YouTube తెరువు",
-            reply = "Opening YouTube.",
-            language = AppLanguage.TELUGU,
-            source = CommandSource.RULE_ENGINE,
-            timestampLabel = "10:42 AM",
-            succeeded = true
-        ),
-        HistoryItem(
-            id = "h2",
-            transcript = "Set a timer for 10 minutes",
-            reply = "Starting a 10-minute timer in Clock.",
-            language = AppLanguage.ENGLISH,
-            source = CommandSource.RULE_ENGINE,
-            timestampLabel = "10:15 AM",
-            succeeded = true
-        ),
-        HistoryItem(
-            id = "h3",
-            transcript = "Can you wake me before lunch?",
-            reply = "I matched that to setting an alarm. What time would you like?",
-            language = AppLanguage.ENGLISH,
-            source = CommandSource.GEMINI_PROXY,
-            timestampLabel = "Yesterday",
-            succeeded = true
-        ),
-        HistoryItem(
-            id = "h4",
-            transcript = "Open PhonePe and pay 500",
-            reply = "Blocked: REXX never accesses banking, UPI, or payment apps.",
-            language = AppLanguage.ENGLISH,
-            source = CommandSource.RULE_ENGINE,
-            timestampLabel = "Yesterday",
-            succeeded = false
-        )
-    )
-
-    val blockedApps: List<BlockedAppEntry> = listOf(
-        BlockedAppEntry("com.google.android.apps.nbu.paisa.user", "Google Pay", "UPI / Payments"),
-        BlockedAppEntry("com.phonepe.app", "PhonePe", "UPI / Payments"),
-        BlockedAppEntry("net.one97.paytm", "Paytm", "UPI / Banking"),
-        BlockedAppEntry("in.org.npci.upiapp", "BHIM", "UPI / Banking"),
-        BlockedAppEntry("com.dreamplug.androidapp", "CRED", "Financial / Payments"),
-        BlockedAppEntry("com.sbi.lotusintouch", "YONO SBI", "Banking"),
-        BlockedAppEntry("com.snapwork.hdfc", "HDFC Bank", "Banking"),
-        BlockedAppEntry("com.csam.icici.bank.imobile", "iMobile Pay", "Banking"),
-        BlockedAppEntry("com.axis.mobile", "Axis Mobile", "Banking"),
-        BlockedAppEntry("com.x8bit.bitwarden", "Bitwarden", "Password manager"),
-        BlockedAppEntry("com.agilebits.onepassword", "1Password", "Password manager"),
-        BlockedAppEntry("com.google.android.apps.authenticator2", "Google Authenticator", "2FA / OTP"),
-        BlockedAppEntry("com.authy.authy", "Authy", "2FA / OTP")
     )
 }

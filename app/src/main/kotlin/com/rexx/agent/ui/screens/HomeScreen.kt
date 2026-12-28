@@ -39,21 +39,22 @@ import com.rexx.agent.core.designsystem.components.RexxOrb
 import com.rexx.agent.core.designsystem.theme.RexxThemeDefaults
 import com.rexx.agent.core.i18n.R as I18nR
 import com.rexx.agent.core.model.AssistantState
-import com.rexx.agent.core.model.SampleDataSource
+import com.rexx.agent.core.model.CommandCatalog
 import com.rexx.agent.core.rules.ContactCandidate
 import com.rexx.agent.ui.RexxUiState
-import com.rexx.agent.ui.components.SampleModeBanner
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     state: RexxUiState,
     onTapOrb: () -> Unit,
-    onSelectPreviewState: (AssistantState) -> Unit,
     onQuickPhrase: (String) -> Unit,
     onSelectContact: (ContactCandidate) -> Unit,
     onRexStop: () -> Unit,
     onReportAiReply: () -> Unit,
+    onOpenEmailDraft: () -> Unit = {},
+    onSendEmailDraft: () -> Unit = {},
+    onDismissEmailDraft: () -> Unit = {},
     onOpenPermissions: () -> Unit
 ) {
     val ext = RexxThemeDefaults.colors
@@ -76,10 +77,10 @@ fun HomeScreen(
                     text = stringResource(I18nR.string.app_name),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = ext.accentNeon
+                    color = ext.accentPrimary
                 )
                 Text(
-                    text = "${lang.nativeName} • ${state.settings.activationMode.title}",
+                    text = "${lang.nativeName} • ${state.flavorLabel} • ${state.settings.activationMode.title}",
                     style = MaterialTheme.typography.labelMedium,
                     color = ext.textSecondary
                 )
@@ -89,37 +90,41 @@ fun HomeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-        SampleModeBanner()
         Spacer(modifier = Modifier.height(14.dp))
 
         RexxOrb(
             state = state.assistantState,
             onClick = onTapOrb,
-            size = 224.dp
+            size = 228.dp,
+            amplitude = state.voiceAmplitude
         )
 
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = when (state.assistantState) {
                 AssistantState.IDLE -> stringResource(I18nR.string.home_tap_to_talk)
-                AssistantState.LISTENING -> "Listening in ${lang.englishName}…"
+                AssistantState.LISTENING -> if (state.followUpActive) "Listening for follow-up…" else "Listening in ${lang.englishName}…"
                 AssistantState.THINKING -> "Matching rules locally…"
                 AssistantState.SPEAKING -> "Speaking reply…"
                 AssistantState.SUCCESS -> "Done"
                 AssistantState.ERROR -> "Blocked or couldn't run"
             },
             style = MaterialTheme.typography.labelLarge,
-            color = ext.accentMint
+            color = when (state.assistantState) {
+                AssistantState.LISTENING, AssistantState.ERROR -> ext.accentListening
+                AssistantState.THINKING -> ext.accentThinking
+                AssistantState.SPEAKING, AssistantState.SUCCESS -> ext.accentPrimary
+                AssistantState.IDLE -> ext.accentWarm
+            }
         )
 
         Spacer(modifier = Modifier.height(14.dp))
         RexxNeuCard(
             modifier = Modifier.fillMaxWidth(),
-            accentRim = if (state.assistantState == AssistantState.ERROR) {
-                MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
-            } else {
-                ext.accentEmerald.copy(alpha = 0.35f)
+            accentRim = when (state.assistantState) {
+                AssistantState.LISTENING, AssistantState.ERROR -> ext.accentListening.copy(alpha = 0.65f)
+                AssistantState.THINKING -> ext.accentThinking.copy(alpha = 0.60f)
+                else -> ext.accentPrimary.copy(alpha = 0.40f)
             }
         ) {
             AnimatedContent(
@@ -134,7 +139,7 @@ fun HomeScreen(
                         Text(
                             text = "You: \"$transcript\"",
                             style = MaterialTheme.typography.titleMedium,
-                            color = ext.accentNeon
+                            color = ext.accentPrimary
                         )
                     }
                     Text(
@@ -186,6 +191,68 @@ fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+        state.pendingEmailDraft?.let { draft ->
+            RexxNeuCard(
+                modifier = Modifier.fillMaxWidth(),
+                accentRim = ext.accentPrimary.copy(alpha = 0.5f)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Email draft ready",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ext.accentPrimary
+                    )
+                    Text("Subject: ${draft.subject}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    Text(draft.toFormattedBody(), style = MaterialTheme.typography.bodyMedium, color = ext.textSecondary, maxLines = 5)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(onClick = onOpenEmailDraft, modifier = Modifier.weight(1f)) {
+                            Text("Open in Mail")
+                        }
+                        if (state.autonomousAgentEnabled) {
+                            RexxNeuButton(
+                                onClick = onSendEmailDraft,
+                                modifier = Modifier.weight(1f),
+                                containerColor = MaterialTheme.colorScheme.primary
+                            ) {
+                                Text("Send", color = MaterialTheme.colorScheme.onPrimary)
+                            }
+                        } else {
+                            TextButton(onClick = onDismissEmailDraft) {
+                                Text("Dismiss")
+                            }
+                        }
+                    }
+                    if (!state.autonomousAgentEnabled) {
+                        Text(
+                            "Play build: review and tap Send inside your mail app.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ext.textSecondary
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        if (state.agentStepLogs.isNotEmpty()) {
+            RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Agent step log (${state.flavorLabel})", style = MaterialTheme.typography.titleMedium)
+                    state.agentStepLogs.forEach { step ->
+                        Text(
+                            text = "${step.stepIndex}. [${if (step.succeeded) "OK" else "STOP"}] ${step.actionDescription}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (step.succeeded) ext.accentWarm else MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -223,7 +290,7 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(18.dp))
         Text(
-            text = "Preview orb states",
+            text = "Suggested commands (${lang.nativeName})",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.fillMaxWidth()
         )
@@ -233,30 +300,7 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            AssistantState.entries.forEach { previewState ->
-                FilterChip(
-                    selected = state.assistantState == previewState,
-                    onClick = { onSelectPreviewState(previewState) },
-                    label = {
-                        Text(previewState.name.lowercase().replaceFirstChar { it.uppercase() })
-                    }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "Try sample commands (${lang.nativeName})",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            SampleDataSource.commandExamples.take(4).forEach { cmd ->
+            CommandCatalog.commandExamples.take(4).forEach { cmd ->
                 val phrase = cmd.phrases[lang].orEmpty()
                 AssistChip(
                     onClick = { onQuickPhrase(phrase) },

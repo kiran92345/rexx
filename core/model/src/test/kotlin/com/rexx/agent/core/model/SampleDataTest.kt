@@ -10,7 +10,7 @@ class SampleDataTest {
     @Test
     fun allSixLanguagesPresentInEveryCommandExample() {
         val allLanguages = AppLanguage.entries.toSet()
-        SampleDataSource.commandExamples.forEach { example ->
+        CommandCatalog.commandExamples.forEach { example ->
             assertEquals(
                 "Missing language phrase for command ${example.id}",
                 allLanguages,
@@ -46,7 +46,7 @@ class SampleDataTest {
     @Test
     fun filterExamplesMatchesLocalizedTeluguPhrase() {
         val filtered = SampleDataValidators.filterExamples(
-            examples = SampleDataSource.commandExamples,
+            examples = CommandCatalog.commandExamples,
             category = null,
             query = "టార్చ్",
             language = AppLanguage.TELUGU

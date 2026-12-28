@@ -53,6 +53,7 @@
         <package android:name="com.olacabs.customer" />
         <package android:name="com.rapido.passenger" />
         <package android:name="com.flipkart.android" />
+        <package android:name="in.amazon.mShop.android.shopping" />
         <package android:name="com.netflix.mediaclient" />
         <package android:name="in.startv.hotstar" />
         <intent>

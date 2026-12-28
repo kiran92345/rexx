@@ -109,7 +109,7 @@ fun RoutinesScreen(
                                     Text(
                                         text = "Say: \"${routine.triggerPhrase}\" (${routine.language.nativeName})",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = ext.accentMint
+                                        color = ext.accentWarm
                                     )
                                 }
                                 Switch(

@@ -169,8 +169,7 @@ data class Routine(
 enum class CommandSource {
     RULE_ENGINE,
     GEMINI_PROXY,
-    ROUTINE,
-    SAMPLE
+    ROUTINE
 }
 
 @Serializable

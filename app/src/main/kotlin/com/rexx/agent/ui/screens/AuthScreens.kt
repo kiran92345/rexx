@@ -117,6 +117,7 @@ fun SignInScreen(
                                     localError = "Password must be at least 6 characters."
                                 } else {
                                     onSignInEmail(email.trim(), password)
+                                    passwordState.edit { replace(0, length, "") }
                                 }
                             },
                             enabled = !isBusy,
@@ -149,7 +150,7 @@ fun SignInScreen(
                                 onClick = onContinueOffline,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Continue offline on this device", color = ext.accentMint)
+                                Text("Continue offline on this device", color = ext.accentWarm)
                             }
                         }
                     }
@@ -159,10 +160,10 @@ fun SignInScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     TextButton(onClick = onGoToForgot) {
-                        Text("Forgot password?", color = ext.accentMint)
+                        Text("Forgot password?", color = ext.accentWarm)
                     }
                     TextButton(onClick = onGoToSignUp) {
-                        Text("Create account", color = ext.accentNeon)
+                        Text("Create account", color = ext.accentPrimary)
                     }
                 }
             }
@@ -237,7 +238,10 @@ fun SignUpScreen(
                                     name.isBlank() -> localError = "Enter your name."
                                     !email.contains("@") -> localError = "Enter a valid email address."
                                     password.length < 6 -> localError = "Use at least 6 characters."
-                                    else -> onSignUp(name.trim(), email.trim(), password)
+                                    else -> {
+                                        onSignUp(name.trim(), email.trim(), password)
+                                        passwordState.edit { replace(0, length, "") }
+                                    }
                                 }
                             },
                             enabled = !isBusy,
@@ -352,7 +356,7 @@ fun EmailVerificationScreen(
                 Icon(
                     imageVector = Icons.Rounded.MarkEmailRead,
                     contentDescription = null,
-                    tint = RexxThemeDefaults.colors.accentNeon,
+                    tint = RexxThemeDefaults.colors.accentPrimary,
                     modifier = Modifier.padding(top = 12.dp)
                 )
                 RexxNeuCard(modifier = Modifier.fillMaxWidth()) {

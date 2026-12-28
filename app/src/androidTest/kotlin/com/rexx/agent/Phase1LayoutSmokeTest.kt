@@ -29,16 +29,11 @@ class Phase1LayoutSmokeTest {
                 )
             ) {
                 RexxTheme(themeMode = ThemeMode.DARK) {
-                    OnboardingScreen(
-                        selectedLanguage = AppLanguage.TELUGU,
-                        onSelectLanguage = {},
-                        onContinueToAuth = {},
-                        onSkipToHome = {}
-                    )
+                    OnboardingScreen(onContinueToAuth = {})
                 }
             }
         }
         composeTestRule.onNodeWithText("Meet REXX").assertIsDisplayed()
-        composeTestRule.onNodeWithText(AppLanguage.TELUGU.sampleGreeting).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Auto language detection").assertIsDisplayed()
     }
 }

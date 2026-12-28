@@ -41,6 +41,7 @@ object AppAllowlist {
         KnownApp(listOf("ola"), "com.olacabs.customer", "Ola"),
         KnownApp(listOf("rapido"), "com.rapido.passenger", "Rapido"),
         KnownApp(listOf("flipkart"), "com.flipkart.android", "Flipkart"),
+        KnownApp(listOf("amazon"), "in.amazon.mShop.android.shopping", "Amazon"),
         KnownApp(listOf("netflix"), "com.netflix.mediaclient", "Netflix"),
         KnownApp(listOf("hotstar", "jiohotstar"), "in.startv.hotstar", "JioHotstar")
     )

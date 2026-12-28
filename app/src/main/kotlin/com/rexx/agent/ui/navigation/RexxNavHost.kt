@@ -4,7 +4,23 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.rexx.agent.feature.commands.CameraCaptureScreen
 import androidx.compose.foundation.layout.padding
@@ -45,6 +61,7 @@ import com.rexx.agent.core.designsystem.theme.RexxThemeDefaults
 import com.rexx.agent.core.i18n.R as I18nR
 import com.rexx.agent.ui.RexxAppViewModel
 import com.rexx.agent.ui.RexxUiState
+import com.rexx.agent.ui.components.NoInternetBanner
 import com.rexx.agent.ui.components.ProminentDisclosureDialog
 import com.rexx.agent.ui.components.RexxScreenBackground
 import com.rexx.agent.ui.screens.CommandLibraryScreen
@@ -139,7 +156,7 @@ fun RexxNavHost(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshLivePermissionStatuses()
+                viewModel.refreshLivePermissionStatuses(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -202,15 +219,26 @@ fun RexxNavHost(
                 }
             }
         ) { innerPadding ->
-            Box(modifier = Modifier.padding(innerPadding)) {
+            Column(modifier = Modifier.padding(innerPadding)) {
+                if (!state.isOnline) {
+                    NoInternetBanner()
+                }
                 NavHost(
                     navController = navController,
-                    startDestination = RexxRoute.Splash
+                    startDestination = RexxRoute.Splash,
+                    enterTransition = {
+                        fadeIn(animationSpec = tween(220)) +
+                            slideInVertically(animationSpec = tween(240), initialOffsetY = { it / 28 })
+                    },
+                    exitTransition = { fadeOut(animationSpec = tween(160)) },
+                    popEnterTransition = { fadeIn(animationSpec = tween(200)) },
+                    popExitTransition = { fadeOut(animationSpec = tween(160)) }
                 ) {
                     composable<RexxRoute.Splash> {
                         SplashScreen(
                             onFinished = {
-                                navController.navigate(RexxRoute.Onboarding) {
+                                val next = if (state.isSignedIn) RexxRoute.Home else RexxRoute.Onboarding
+                                navController.navigate(next) {
                                     popUpTo(RexxRoute.Splash) { inclusive = true }
                                 }
                             }
@@ -219,14 +247,7 @@ fun RexxNavHost(
 
                     composable<RexxRoute.Onboarding> {
                         OnboardingScreen(
-                            selectedLanguage = state.settings.primaryLanguage,
-                            onSelectLanguage = viewModel::setLanguage,
-                            onContinueToAuth = { navController.navigate(RexxRoute.SignIn) },
-                            onSkipToHome = {
-                                navController.navigate(RexxRoute.Home) {
-                                    popUpTo(RexxRoute.Onboarding) { inclusive = true }
-                                }
-                            }
+                            onContinueToAuth = { navController.navigate(RexxRoute.SignIn) }
                         )
                     }
 
@@ -311,10 +332,46 @@ fun RexxNavHost(
                     composable<RexxRoute.PermissionsWizard> {
                         PermissionsWizardScreen(
                             permissions = state.permissions,
-                            onTogglePermission = viewModel::requestSamplePermissionToggle,
+                            onTogglePermission = { kind ->
+                                if (viewModel.requestDisclosureIfNeeded(kind)) {
+                                    return@PermissionsWizardScreen
+                                }
+                                val runtimePerm = viewModel.getRuntimePermissionName(kind)
+                                when {
+                                    runtimePerm != null -> {
+                                        val alreadyGranted = ContextCompat.checkSelfPermission(context, runtimePerm) ==
+                                            PackageManager.PERMISSION_GRANTED
+                                        if (alreadyGranted) {
+                                            runCatching { context.startActivity(viewModel.getAppDetailsIntent()) }
+                                        } else {
+                                            permissionLauncher.launch(runtimePerm)
+                                        }
+                                    }
+                                    else -> {
+                                        val specialIntent = viewModel.getSpecialAccessIntent(kind, context.packageName)
+                                        if (specialIntent != null) {
+                                            runCatching { context.startActivity(specialIntent) }
+                                                .onFailure { viewModel.showMessage("Open Android Settings to manage ${kind.title}.") }
+                                        } else {
+                                            runCatching { context.startActivity(viewModel.getAppDetailsIntent()) }
+                                        }
+                                    }
+                                }
+                            },
                             onContinueToHome = {
                                 navController.navigate(RexxRoute.Home) {
                                     popUpTo(RexxRoute.PermissionsWizard) { inclusive = true }
+                                }
+                            },
+                            onOpenAppInfo = {
+                                runCatching { context.startActivity(viewModel.getAppDetailsIntent()) }
+                            },
+                            onOpenAccessibilitySettings = {
+                                viewModel.getSpecialAccessIntent(
+                                    com.rexx.agent.core.model.PermissionKind.ACCESSIBILITY,
+                                    context.packageName
+                                )?.let { intent ->
+                                    runCatching { context.startActivity(intent) }
                                 }
                             },
                             onBack = if (navController.previousBackStackEntry != null) {
@@ -327,11 +384,13 @@ fun RexxNavHost(
                         HomeScreen(
                             state = state,
                             onTapOrb = requestMicAndListen,
-                            onSelectPreviewState = viewModel::setAssistantPreviewState,
                             onQuickPhrase = { phrase -> viewModel.executeSpokenCommand(phrase) },
                             onSelectContact = viewModel::selectDisambiguatedContact,
                             onRexStop = viewModel::rexStop,
                             onReportAiReply = viewModel::reportCurrentAiReply,
+                            onOpenEmailDraft = viewModel::openPendingEmailInMailApp,
+                            onSendEmailDraft = viewModel::confirmSendPendingEmail,
+                            onDismissEmailDraft = viewModel::dismissPendingEmailDraft,
                             onOpenPermissions = { navController.navigate(RexxRoute.PermissionsWizard) }
                         )
                     }
@@ -351,7 +410,7 @@ fun RexxNavHost(
                             language = state.settings.primaryLanguage,
                             onSelectLanguage = viewModel::setLanguage,
                             onTryCommand = { phrase ->
-                                viewModel.runSampleVoiceCycle(phrase)
+                                viewModel.executeOrListen(phrase)
                                 navController.navigate(RexxRoute.Home) {
                                     popUpTo(navController.graph.findStartDestination().id) {
                                         saveState = true
@@ -381,10 +440,12 @@ fun RexxNavHost(
                     }
 
                     composable<RexxRoute.Settings> {
+                        var showBatteryGuide by remember { mutableStateOf(false) }
                         SettingsScreen(
                             settings = state.settings,
-                            languagePacks = state.languagePacks,
                             lowEndFallbackActive = state.lowEndFallbackActive,
+                            backendHealthSummary = state.backendHealthSummary,
+                            isDefaultAssistant = state.isDefaultAssistant,
                             onSelectActivation = viewModel::setActivationMode,
                             onSelectLanguage = viewModel::setLanguage,
                             onSpeechRateChange = viewModel::setSpeechRate,
@@ -393,26 +454,74 @@ fun RexxNavHost(
                             onReduceMotionChange = viewModel::setReduceMotion,
                             onSelectQuality = viewModel::setVisualQualityMode,
                             onManualCityChange = viewModel::setManualCity,
-                            onDownloadLanguagePack = { lang ->
-                                viewModel.simulateLanguagePackDownload(lang)
-                                runCatching { context.startActivity(viewModel.getInstallVoicePackIntent()) }
+                            onRefreshBackendHealth = viewModel::refreshBackendHealth,
+                            onOpenDefaultAssistant = {
+                                runCatching { context.startActivity(viewModel.getDefaultAssistantIntent()) }
+                                    .onFailure { viewModel.showMessage("Open Android Settings → Apps → Default apps → Digital assistant app → REXX.") }
                             },
-                            onOpenBatteryGuide = {
-                                val status = if (viewModel.isBatteryUnrestricted()) "Unrestricted" else "Optimized"
-                                viewModel.showMessage("Battery mode: $status. Select REXX → Unrestricted for wake word reliability.")
-                                runCatching { context.startActivity(viewModel.getBatteryOptimizationIntent()) }
-                            },
+                            onOpenBatteryGuide = { showBatteryGuide = true },
                             onOpenPermissions = { navController.navigate(RexxRoute.PermissionsWizard) },
                             onOpenPrivacyCentre = { navController.navigate(RexxRoute.PrivacyCentre) },
                             onOpenHelpAbout = { navController.navigate(RexxRoute.HelpAbout) }
                         )
+                        if (showBatteryGuide) {
+                            val guide = remember { viewModel.getCurrentOemBatteryGuide() }
+                            val status = if (viewModel.isBatteryUnrestricted()) "Unrestricted" else "Optimized"
+                            AlertDialog(
+                                onDismissRequest = { showBatteryGuide = false },
+                                title = { Text(guide.title) },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            "${guide.oemName} • Current mode: $status",
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                        guide.steps.forEachIndexed { idx, step ->
+                                            Text("${idx + 1}. $step", style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            guide.note,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = RexxThemeDefaults.colors.textSecondary
+                                        )
+                                    }
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            showBatteryGuide = false
+                                            runCatching { context.startActivity(viewModel.getBestOemBatteryIntent()) }
+                                                .onFailure {
+                                                    runCatching { context.startActivity(viewModel.getBatteryOptimizationIntent()) }
+                                                }
+                                        }
+                                    ) {
+                                        Text("Open OEM Settings")
+                                    }
+                                },
+                                dismissButton = {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        TextButton(
+                                            onClick = {
+                                                showBatteryGuide = false
+                                                runCatching { context.startActivity(viewModel.getAppDetailsIntent()) }
+                                            }
+                                        ) { Text("App Info") }
+                                        TextButton(onClick = { showBatteryGuide = false }) { Text("Close") }
+                                    }
+                                }
+                            )
+                        }
                     }
 
                     composable<RexxRoute.PrivacyCentre> {
+                        val activity = LocalContext.current as? android.app.Activity
                         PrivacyCentreScreen(
                             permissions = state.permissions,
                             userEmail = state.userEmail,
                             isSignedIn = state.isSignedIn,
+                            authProviderId = state.authProviderId,
                             requiresReauthForDeletion = state.requiresReauthForDeletion,
                             exportedJsonPreview = state.exportedJsonPreview,
                             onExportData = viewModel::exportUserDataJson,
@@ -431,6 +540,15 @@ fun RexxNavHost(
                                     }
                                 }
                             },
+                            onReauthGoogleAndDelete = {
+                                if (activity != null) {
+                                    viewModel.reauthenticateWithGoogleAndDelete(activity) {
+                                        navController.navigate(RexxRoute.Onboarding) {
+                                            popUpTo(0) { inclusive = true }
+                                        }
+                                    }
+                                }
+                            },
                             onDismissReauth = viewModel::dismissReauthPrompt,
                             onSignOut = {
                                 viewModel.signOut()
@@ -443,8 +561,18 @@ fun RexxNavHost(
 
                     composable<RexxRoute.HelpAbout> {
                         HelpAboutScreen(
-                            onSubmitFeedback = {
-                                viewModel.showMessage("Feedback queued locally (preview).")
+                            onSubmitFeedback = { feedbackText ->
+                                val report = "REXX Feedback (${state.flavorLabel}, Android ${android.os.Build.VERSION.RELEASE}):\n\n$feedbackText"
+                                val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_SUBJECT, "REXX App Feedback")
+                                    putExtra(android.content.Intent.EXTRA_TEXT, report)
+                                }
+                                runCatching {
+                                    context.startActivity(android.content.Intent.createChooser(share, "Send REXX feedback"))
+                                }.onFailure {
+                                    viewModel.showMessage("No email or sharing app available to send feedback.")
+                                }
                             },
                             onBack = { navController.popBackStack() }
                         )
@@ -459,7 +587,7 @@ fun RexxNavHost(
             kind = kind,
             onAccept = {
                 viewModel.acceptDisclosure(kind)
-                viewModel.getSpecialAccessIntent(kind)?.let { intent ->
+                viewModel.getSpecialAccessIntent(kind, context.packageName)?.let { intent ->
                     runCatching { context.startActivity(intent) }
                 }
             },

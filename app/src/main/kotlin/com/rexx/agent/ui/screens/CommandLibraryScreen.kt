@@ -35,7 +35,7 @@ import com.rexx.agent.core.designsystem.components.RexxNeuCard
 import com.rexx.agent.core.designsystem.theme.RexxThemeDefaults
 import com.rexx.agent.core.model.AppLanguage
 import com.rexx.agent.core.model.CommandCategory
-import com.rexx.agent.core.model.SampleDataSource
+import com.rexx.agent.core.model.CommandCatalog
 import com.rexx.agent.core.model.SampleDataValidators
 import com.rexx.agent.ui.components.RexxTopHeader
 
@@ -52,7 +52,7 @@ fun CommandLibraryScreen(
 
     val filtered = remember(query, selectedCategory, language) {
         SampleDataValidators.filterExamples(
-            examples = SampleDataSource.commandExamples,
+            examples = CommandCatalog.commandExamples,
             category = selectedCategory,
             query = query,
             language = language
@@ -132,13 +132,13 @@ fun CommandLibraryScreen(
                             Text(
                                 text = if (example.usesIntentOnly) "Official Intent/API" else "Opt-in Accessibility",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (example.usesIntentOnly) ext.accentNeon else ext.accentMint
+                                color = if (example.usesIntentOnly) ext.accentPrimary else ext.accentWarm
                             )
                         }
                         Text(
                             text = "\"$phrase\"",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = ext.accentMint
+                            color = ext.accentWarm
                         )
                         if (language != AppLanguage.ENGLISH) {
                             Text(
@@ -160,7 +160,7 @@ fun CommandLibraryScreen(
                         ) {
                             TextButton(onClick = { onTryCommand(phrase) }) {
                                 Icon(Icons.Rounded.PlayArrow, null)
-                                Text("Preview on Home")
+                                Text("Run command")
                             }
                         }
                     }

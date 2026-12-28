@@ -17,7 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Help
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.FilterChip
@@ -38,7 +38,6 @@ import com.rexx.agent.core.designsystem.components.RexxNeuCard
 import com.rexx.agent.core.designsystem.theme.RexxThemeDefaults
 import com.rexx.agent.core.model.ActivationMode
 import com.rexx.agent.core.model.AppLanguage
-import com.rexx.agent.core.model.LanguagePackStatus
 import com.rexx.agent.core.model.ThemeMode
 import com.rexx.agent.core.model.UserSettings
 import com.rexx.agent.core.model.VisualQualityMode
@@ -48,8 +47,9 @@ import com.rexx.agent.ui.components.RexxTopHeader
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
-    languagePacks: List<LanguagePackStatus>,
     lowEndFallbackActive: Boolean,
+    backendHealthSummary: String,
+    isDefaultAssistant: Boolean = false,
     onSelectActivation: (ActivationMode) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onSpeechRateChange: (Float) -> Unit,
@@ -58,7 +58,8 @@ fun SettingsScreen(
     onReduceMotionChange: (Boolean) -> Unit,
     onSelectQuality: (VisualQualityMode) -> Unit,
     onManualCityChange: (String) -> Unit,
-    onDownloadLanguagePack: (AppLanguage) -> Unit,
+    onRefreshBackendHealth: () -> Unit,
+    onOpenDefaultAssistant: () -> Unit = {},
     onOpenBatteryGuide: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenPrivacyCentre: () -> Unit,
@@ -107,7 +108,7 @@ fun SettingsScreen(
                     Text(
                         text = "Android 15+ note: After reboot, REXX asks you to tap a notification to resume wake word (never bypasses background mic limits).",
                         style = MaterialTheme.typography.labelMedium,
-                        color = ext.accentMint
+                        color = ext.accentWarm
                     )
                 }
             }
@@ -116,7 +117,12 @@ fun SettingsScreen(
         item {
             RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Primary language & voice packs", style = MaterialTheme.typography.titleMedium)
+                    Text("Preferred fallback language", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "REXX auto-detects spoken Telugu, English, Hindi, Kannada, Malayalam & Tamil automatically.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ext.textSecondary
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -127,25 +133,6 @@ fun SettingsScreen(
                                 onClick = { onSelectLanguage(lang) },
                                 label = { Text(lang.nativeName) }
                             )
-                        }
-                    }
-                    val currentPack = languagePacks.firstOrNull { it.language == settings.primaryLanguage }
-                    if (currentPack != null && (!currentPack.speechPackInstalled || !currentPack.voicePackInstalled)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Missing offline pack for ${currentPack.language.englishName}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = ext.accentMint,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = { onDownloadLanguagePack(currentPack.language) }) {
-                                Icon(Icons.Rounded.Download, null)
-                                Text("Install")
-                            }
                         }
                     }
                 }
@@ -225,7 +212,7 @@ fun SettingsScreen(
                         Text(
                             "Static fallback texture active for smooth performance.",
                             style = MaterialTheme.typography.labelMedium,
-                            color = ext.accentMint
+                            color = ext.accentWarm
                         )
                     }
                 }
@@ -244,6 +231,14 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
+                        text = "Cloud gateway: $backendHealthSummary",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ext.accentWarm
+                    )
+                    TextButton(onClick = onRefreshBackendHealth) {
+                        Text("Check gateway health")
+                    }
+                    Text(
                         text = "Play feature flags: wakeWord=${settings.featureFlags.wakeWordEnabled}, directCall=${settings.featureFlags.directCallEnabled}, a11yScripts=${settings.featureFlags.accessibilityScriptsEnabled}",
                         style = MaterialTheme.typography.labelMedium,
                         color = ext.textSecondary
@@ -256,9 +251,16 @@ fun SettingsScreen(
             RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
                     SettingsNavRow(
+                        icon = Icons.Rounded.Mic,
+                        title = "Default digital assistant",
+                        subtitle = if (isDefaultAssistant) "REXX is set as default (lock-screen ready)"
+                        else "Set REXX for lock-screen & assist-gesture wake",
+                        onClick = onOpenDefaultAssistant
+                    )
+                    SettingsNavRow(
                         icon = Icons.Rounded.BatteryChargingFull,
                         title = "Battery optimisation guide",
-                        subtitle = "Keep wake word reliable on OEM phones",
+                        subtitle = "Xiaomi, OnePlus, Vivo, Oppo & Samsung steps",
                         onClick = onOpenBatteryGuide
                     )
                     SettingsNavRow(
@@ -301,7 +303,7 @@ private fun SettingsNavRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = RexxThemeDefaults.colors.accentNeon)
+        Icon(icon, contentDescription = null, tint = RexxThemeDefaults.colors.accentPrimary)
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(

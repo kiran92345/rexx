@@ -105,6 +105,23 @@ object AiCommandSchemaParser {
                 val q = obj["query"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 if (q.isNotEmpty()) RexxCommand.WebSearch(q) else RexxCommand.Unknown(fallbackRawText)
             }
+            "IN_APP_SEARCH" -> {
+                val app = obj["app"]?.jsonPrimitive?.contentOrNull?.trim()
+                    ?: obj["target"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                val q = obj["query"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                when {
+                    app.isEmpty() || q.isEmpty() -> RexxCommand.Unknown(fallbackRawText)
+                    PrivacyBlocklist.isAppQueryBlocked(app) -> RexxCommand.Blocked(
+                        "Blocked: REXX never searches inside banking, UPI, payment, or password apps."
+                    )
+                    else -> RexxCommand.InAppSearch(app, q)
+                }
+            }
+            "DRAFT_EMAIL" -> {
+                val concern = obj["query"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                val recipient = obj["target"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+                if (concern.isNotEmpty()) RexxCommand.DraftEmail(recipient, concern) else RexxCommand.Unknown(fallbackRawText)
+            }
             "GET_WEATHER" -> RexxCommand.GetWeather(obj["target"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() })
             "READ_NOTIFICATIONS" -> RexxCommand.ReadNotifications
             "OPEN_CAMERA" -> RexxCommand.OpenCamera

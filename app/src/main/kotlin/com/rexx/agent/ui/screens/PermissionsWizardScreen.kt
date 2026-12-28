@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,8 @@ fun PermissionsWizardScreen(
     permissions: List<PermissionItemState>,
     onTogglePermission: (PermissionKind) -> Unit,
     onContinueToHome: () -> Unit,
+    onOpenAppInfo: () -> Unit = {},
+    onOpenAccessibilitySettings: () -> Unit = {},
     onBack: (() -> Unit)? = null
 ) {
     val ext = RexxThemeDefaults.colors
@@ -62,10 +65,50 @@ fun PermissionsWizardScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item {
+                    RexxNeuCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        accentRim = ext.accentWarm.copy(alpha = 0.55f)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Security,
+                                    contentDescription = null,
+                                    tint = ext.accentWarm
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Android 13+ Restricted Settings guide",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            Text(
+                                text = "For sideloaded APKs, Android blocks Accessibility and Notification Access until unlocked once:",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ext.textSecondary
+                            )
+                            Text("1. Tap Accessibility below and try toggling REXX ON to trigger the \"Restricted setting\" popup.", style = MaterialTheme.typography.bodyMedium)
+                            Text("2. Tap Open App Info → top-right ⋮ menu → Allow restricted settings → confirm your screen lock.", style = MaterialTheme.typography.bodyMedium)
+                            Text("3. Return to Accessibility (or Notification Access) and turn REXX ON.", style = MaterialTheme.typography.bodyMedium)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(onClick = onOpenAppInfo, modifier = Modifier.weight(1f)) {
+                                    Text("Open App Info")
+                                }
+                                Button(onClick = onOpenAccessibilitySettings, modifier = Modifier.weight(1f)) {
+                                    Text("Accessibility")
+                                }
+                            }
+                        }
+                    }
+                }
                 items(permissions, key = { it.kind.name }) { item ->
                     RexxNeuCard(
                         modifier = Modifier.fillMaxWidth(),
-                        accentRim = if (item.granted) ext.accentNeon.copy(alpha = 0.5f) else null
+                        accentRim = if (item.granted) ext.accentPrimary.copy(alpha = 0.5f) else null
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
@@ -75,7 +118,7 @@ fun PermissionsWizardScreen(
                                 Icon(
                                     imageVector = if (item.granted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                                     contentDescription = if (item.granted) "Granted" else "Not granted",
-                                    tint = if (item.granted) ext.accentNeon else ext.textSecondary
+                                    tint = if (item.granted) ext.accentPrimary else ext.textSecondary
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
@@ -93,13 +136,13 @@ fun PermissionsWizardScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Info,
                                     contentDescription = null,
-                                    tint = ext.accentMint
+                                    tint = ext.accentWarm
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Asked on: ${item.kind.whenRequested}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = ext.accentMint
+                                    color = ext.accentWarm
                                 )
                             }
                             Text(
@@ -113,13 +156,13 @@ fun PermissionsWizardScreen(
                             ) {
                                 if (item.granted) {
                                     OutlinedButton(onClick = { onTogglePermission(item.kind) }) {
-                                        Text("Turn off (preview)")
+                                        Text("Manage")
                                     }
                                 } else {
                                     Button(onClick = { onTogglePermission(item.kind) }) {
                                         Text(
                                             if (item.kind.requiresDisclosure) "Review disclosure"
-                                            else "Allow (preview)"
+                                            else "Grant"
                                         )
                                     }
                                 }

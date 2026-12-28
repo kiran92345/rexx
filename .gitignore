@@ -14,4 +14,5 @@ captures/
 keystore.properties
 google-services.json
 .wrangler/
+.dev.vars
 node_modules/

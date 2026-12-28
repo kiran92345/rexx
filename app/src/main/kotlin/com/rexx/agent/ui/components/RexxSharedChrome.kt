@@ -1,5 +1,6 @@
 package com.rexx.agent.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,13 +31,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rexx.agent.core.designsystem.components.rememberFurTextureBitmap
 import com.rexx.agent.core.designsystem.theme.RexxThemeDefaults
 import com.rexx.agent.core.i18n.R as I18nR
 import com.rexx.agent.core.model.PermissionKind
@@ -45,16 +51,39 @@ fun RexxScreenBackground(
     content: @Composable () -> Unit
 ) {
     val ext = RexxThemeDefaults.colors
-    val bgBrush = Brush.verticalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.background,
-            if (ext.isDark) Color(0xFF07281B) else Color(0xFFDDF0E5),
-            MaterialTheme.colorScheme.background
-        )
+    val rich = RexxThemeDefaults.motion.useRichEffects
+    val furBitmap = rememberFurTextureBitmap(isDark = ext.isDark, richDetail = rich)
+    val vignetteBrush = Brush.verticalGradient(
+        colors = if (ext.isDark) {
+            listOf(
+                Color(0xD9060608),
+                Color(0xCC120B08),
+                Color(0xE6060608)
+            )
+        } else {
+            listOf(
+                Color(0xCCF6F4F2),
+                Color(0xBFEDE6E0),
+                Color(0xD9F6F4F2)
+            )
+        }
     )
     Box(
-        modifier = modifier.background(bgBrush)
+        modifier = modifier.background(MaterialTheme.colorScheme.background)
     ) {
+        Image(
+            bitmap = furBitmap,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(if (rich) (if (ext.isDark) 0.42f else 0.34f) else 0.16f)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(vignetteBrush)
+        )
         content()
     }
 }
@@ -111,27 +140,26 @@ fun RexxTopHeader(
 }
 
 @Composable
-fun SampleModeBanner(modifier: Modifier = Modifier) {
-    val ext = RexxThemeDefaults.colors
+fun NoInternetBanner(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(ext.badgeSurface)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.error)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(
-            imageVector = Icons.Rounded.Shield,
-            contentDescription = null,
-            tint = ext.accentNeon,
-            modifier = Modifier.size(14.dp)
+            imageVector = Icons.Rounded.WifiOff,
+            contentDescription = "No internet",
+            tint = MaterialTheme.colorScheme.onError,
+            modifier = Modifier.size(18.dp)
         )
         Text(
-            text = stringResource(I18nR.string.sample_badge),
-            style = MaterialTheme.typography.labelMedium,
-            color = ext.textPrimary,
-            maxLines = 1,
+            text = "No internet connection. Cloud voice & AI need internet.",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onError,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }

@@ -3,9 +3,14 @@ main = "src/index.ts"
 compatibility_date = "2026-10-01"
 
 [vars]
-# Replace with your Firebase Project ID (also set GEMINI_API_KEY via `wrangler secret put GEMINI_API_KEY`)
-FIREBASE_PROJECT_ID = "your-firebase-project-id"
+FIREBASE_PROJECT_ID = "rexx-2b87c"
+# Primary: Google Gemini free tier (models are configurable without code changes)
 GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_STT_MODEL = "gemini-transcribe-1"
+# Fallback: Groq free tier (no card; configurable if catalog changes)
+GROQ_MODEL = "openai/gpt-oss-20b"
+GROQ_STT_MODEL = "whisper-large-v3-turbo"
+# Per-user atomic rate limits enforced via SQLite Durable Object
 RATE_LIMIT_PER_MINUTE = "20"
 RATE_LIMIT_PER_DAY = "200"
 

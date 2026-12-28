@@ -80,6 +80,13 @@ class SafeCommandExecutor @Inject constructor(
         is RexxCommand.OpenPanel -> openPanel(command.panel)
         is RexxCommand.MapsNavigate -> mapsNavigate(command.destination)
         is RexxCommand.WebSearch -> webSearch(command.query)
+        is RexxCommand.InAppSearch -> inAppSearch(command.appQuery, command.query)
+        is RexxCommand.DraftEmail -> ExecutionOutcome.Spoken(
+            "Drafting email about \"${command.concern}\"…"
+        )
+        RexxCommand.ConfirmSendDraft -> ExecutionOutcome.Spoken(
+            "No open draft ready to send yet."
+        )
         is RexxCommand.GetWeather -> fetchWeather(command.city ?: manualCity)
         RexxCommand.OpenCamera -> openSystemCamera()
         RexxCommand.TakePhoto -> ExecutionOutcome.OpenCameraCaptureScreen
@@ -360,6 +367,69 @@ class SafeCommandExecutor @Inject constructor(
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return startSafely(intent, "Searching for \"$query\".")
+    }
+
+    private fun inAppSearch(appQuery: String, query: String): ExecutionOutcome {
+        if (PrivacyBlocklist.isAppQueryBlocked(appQuery)) {
+            return ExecutionOutcome.Spoken(
+                "Blocked: REXX never searches inside banking, UPI, payment, or password apps.",
+                succeeded = false
+            )
+        }
+        val encoded = Uri.encode(query)
+        val appLower = appQuery.trim().lowercase()
+        val deepLinkUri = when {
+            appLower.contains("flipkart") -> "https://www.flipkart.com/search?q=$encoded"
+            appLower.contains("amazon") -> "https://www.amazon.in/s?k=$encoded"
+            appLower.contains("swiggy") -> "https://www.swiggy.com/search?query=$encoded"
+            appLower.contains("zomato") -> "https://www.zomato.com/search?q=$encoded"
+            appLower.contains("spotify") -> "spotify:search:$encoded"
+            appLower.contains("maps") -> "geo:0,0?q=$encoded"
+            else -> "https://www.google.com/search?q=$encoded+${Uri.encode(appQuery)}"
+        }
+        val known = AppAllowlist.resolvePackage(appQuery)
+        if (known != null) {
+            val appIntent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUri)).apply {
+                setPackage(known.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { context.startActivity(appIntent) }.isSuccess) {
+                return ExecutionOutcome.Spoken("Searching for \"$query\" on ${known.label}.")
+            }
+        }
+        // Fallback: open deep link in browser if app doesn't accept direct search URI.
+        val webFallback = Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUri)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return startSafely(webFallback, "Opening search for \"$query\" on $appQuery.")
+    }
+
+    fun openEmailDraft(
+        recipientEmail: String?,
+        subject: String,
+        formattedBody: String
+    ): ExecutionOutcome {
+        val mailUri = if (!recipientEmail.isNullOrBlank() && recipientEmail.contains("@")) {
+            Uri.parse("mailto:${Uri.encode(recipientEmail.trim())}")
+        } else {
+            Uri.parse("mailto:")
+        }
+        val intent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, formattedBody)
+            if (!recipientEmail.isNullOrBlank() && recipientEmail.contains("@")) {
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(recipientEmail.trim()))
+            }
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(intent)
+            ExecutionOutcome.Spoken("Opened email draft \"$subject\" in your mail app.")
+        } catch (_: ActivityNotFoundException) {
+            ExecutionOutcome.Spoken("No email app is installed to open this draft.", succeeded = false)
+        } catch (_: Exception) {
+            ExecutionOutcome.Spoken("Couldn't open email draft right now.", succeeded = false)
+        }
     }
 
     private suspend fun fetchWeather(city: String): ExecutionOutcome {
