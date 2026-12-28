@@ -5,25 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>REXX — Account &amp; Data Deletion</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1.25rem; line-height: 1.65; color: #0b2e20; background: #f3faf6; }
-    .card { background: #fff; border: 1px solid #b8d8c6; border-radius: 12px; padding: 1.25rem; margin: 1rem 0; }
-    h1, h2 { color: #065f46; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      max-width: 680px;
+      margin: 2rem auto;
+      padding: 0 1.25rem 2.5rem;
+      line-height: 1.65;
+      color: #ffffff;
+      background: #060608;
+    }
+    .card {
+      background: #14141b;
+      border: 1px solid #2e2928;
+      border-radius: 16px;
+      padding: 1.25rem;
+      margin: 1rem 0;
+    }
+    h1, h2 { color: #ff6a1a; margin-top: 0; }
+    a { color: #1e90ff; }
+    code { background: #1c1c25; color: #ffb878; padding: 0.1rem 0.35rem; border-radius: 6px; }
   </style>
 </head>
 <body>
+  <p><a href="./">← Back to REXX Download</a></p>
   <h1>Delete Your REXX Account &amp; Data</h1>
   <div class="card">
     <h2>Option 1: Instant In-App Deletion (Recommended)</h2>
     <ol>
       <li>Open <strong>REXX</strong> on your phone.</li>
       <li>Go to <strong>Settings → Privacy centre → Delete account &amp; data</strong>.</li>
-      <li>Confirm your password if prompted (for security).</li>
+      <li>Re-verify your password or Google account if prompted.</li>
     </ol>
     <p>This immediately deletes your Firebase Auth account, Cloud Firestore settings/routines, and on-device Room/DataStore data.</p>
   </div>
   <div class="card">
     <h2>Option 2: Request Deletion Without Reinstalling</h2>
-    <p>Send an email from the address registered with REXX to <strong><em>[replace with support@yourdomain.com]</em></strong> with the subject <code>REXX Account Deletion Request</code>.</p>
+    <p>Send an email from the address registered with REXX to <strong><em>[replace with support email]</em></strong> with the subject <code>REXX Account Deletion Request</code>.</p>
     <p>We verify ownership and permanently remove your Firebase Authentication record and Cloud Firestore documents within <strong>7 business days</strong>. No audio or command history is stored on our servers.</p>
   </div>
 </body>

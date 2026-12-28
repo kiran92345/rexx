@@ -2,113 +2,539 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>REXX — Android Voice Assistant</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#060608" />
+  <meta name="description" content="Download the latest REXX Android voice assistant APK directly on your phone. Auto-updated version tracking for REXX Personal and REXX Play Safe." />
+  <title>REXX — Download Android App</title>
   <style>
+    :root {
+      --bg: #060608;
+      --surface: #0e0e13;
+      --card: #14141b;
+      --card-elev: #1c1c25;
+      --border: #2e2928;
+      --orange: #ff6a1a;
+      --orange-bright: #ff8b42;
+      --amber: #ffb878;
+      --red: #ff2b4a;
+      --blue: #1e90ff;
+      --text: #ffffff;
+      --muted: #b6b6c2;
+      --chip-bg: #261812;
+      --shadow: 0 20px 46px rgba(0, 0, 0, 0.55);
+    }
+    @media (prefers-color-scheme: light) {
+      :root.auto-theme {
+        --bg: #f6f4f2;
+        --surface: #ede8e3;
+        --card: #ffffff;
+        --card-elev: #f1ece7;
+        --border: #dad2cb;
+        --orange: #d94e00;
+        --orange-bright: #ff6a1a;
+        --amber: #8f3b00;
+        --red: #c81e38;
+        --blue: #0066cc;
+        --text: #111115;
+        --muted: #555562;
+        --chip-bg: #ffe4cc;
+        --shadow: 0 12px 28px rgba(45, 30, 20, 0.08);
+      }
+    }
     * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
     body {
-      margin: 0;
       min-height: 100vh;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: radial-gradient(circle at top, #0e4a34 0%, #041710 68%);
-      color: #eafdf2;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 50% -8%, rgba(255, 106, 26, 0.22), transparent 52%),
+        radial-gradient(circle at 90% 25%, rgba(30, 144, 255, 0.09), transparent 40%),
+        var(--bg);
+      color: var(--text);
       display: flex;
       justify-content: center;
-      padding: 2.25rem 1rem 3rem;
+      padding: 1.75rem 1rem 3rem;
+      line-height: 1.55;
     }
-    .wrap { width: 100%; max-width: 600px; }
+    .wrap { width: 100%; max-width: 640px; }
     .card {
-      background: #0b2e20;
-      border: 1px solid #1e6046;
-      border-radius: 22px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
       padding: 1.5rem;
       margin-bottom: 1rem;
-      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      box-shadow: var(--shadow);
+    }
+    .hero { text-align: center; padding-top: 2rem; }
+    .orb-wrap {
+      width: 104px;
+      height: 104px;
+      margin: 0 auto 1.15rem;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .orb-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2.5px solid transparent;
+      border-top-color: var(--orange);
+      border-right-color: var(--blue);
+      animation: spin 5s linear infinite;
     }
     .orb {
-      width: 84px;
-      height: 84px;
+      width: 80px;
+      height: 80px;
       border-radius: 50%;
-      margin: 0 auto 1rem;
-      background: radial-gradient(circle at 32% 30%, #a7f3d0 0%, #1bf289 45%, #062318 100%);
-      box-shadow: 0 0 40px rgba(91, 255, 139, 0.42);
+      background: radial-gradient(circle at 32% 28%, #ff9f5a 0%, #ff6a1a 46%, #2b1105 100%);
+      box-shadow: 0 0 42px rgba(255, 106, 26, 0.45), inset 0 2px 12px rgba(255, 255, 255, 0.35);
+      animation: pulse 2.8s ease-in-out infinite;
     }
-    h1 { text-align: center; margin: 0 0 0.35rem; color: #5bff8b; font-size: 2.1rem; }
-    .sub { text-align: center; margin: 0 0 1.25rem; color: #9cd4b8; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse {
+      0%, 100% { transform: scale(0.97); }
+      50% { transform: scale(1.04); }
+    }
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 2.3rem;
+      letter-spacing: -0.03em;
+      font-weight: 850;
+      color: var(--text);
+    }
+    h1 span { color: var(--orange); }
+    .sub {
+      margin: 0 auto 1rem;
+      max-width: 440px;
+      color: var(--muted);
+      font-size: 0.97rem;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      justify-content: center;
+      margin-bottom: 1.35rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.32rem 0.72rem;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      border: 1px solid rgba(255, 106, 26, 0.35);
+      color: var(--amber);
+      font-size: 0.82rem;
+      font-weight: 650;
+    }
+    .badge.live {
+      background: rgba(30, 144, 255, 0.14);
+      border-color: rgba(30, 144, 255, 0.4);
+      color: var(--blue);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .btn-stack { display: grid; gap: 0.75rem; }
     .btn {
-      display: block;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
       width: 100%;
-      text-align: center;
-      padding: 1rem 1.25rem;
-      border-radius: 16px;
-      background: #5bff8b;
-      color: #041710;
-      font-weight: 800;
-      font-size: 1.05rem;
+      padding: 0.95rem 1.2rem;
+      border-radius: 18px;
       text-decoration: none;
+      font-weight: 750;
+      font-size: 1rem;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn-primary {
+      background: var(--orange);
+      color: #060608;
+      box-shadow: 0 10px 26px rgba(255, 106, 26, 0.32);
     }
     .btn-secondary {
-      display: inline-block;
-      margin-top: 0.75rem;
-      color: #a7f3d0;
+      background: var(--card-elev);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-meta { font-size: 0.78rem; font-weight: 600; opacity: 0.85; }
+    .btn-label { display: flex; flex-direction: column; text-align: left; }
+    .btn-arrow { font-size: 1.25rem; font-weight: 800; }
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      justify-content: center;
+      margin-top: 1rem;
+    }
+    .pill-btn {
+      appearance: none;
+      background: transparent;
+      color: var(--amber);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.42rem 0.9rem;
+      font-size: 0.84rem;
       font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn:hover { border-color: var(--orange); }
+    .notice {
+      margin-top: 0.95rem;
+      padding: 0.75rem 0.95rem;
+      border-radius: 14px;
+      background: rgba(255, 43, 74, 0.10);
+      border: 1px solid rgba(255, 43, 74, 0.35);
+      color: var(--text);
+      font-size: 0.84rem;
+      text-align: left;
+    }
+    .notice.ok {
+      background: rgba(255, 106, 26, 0.10);
+      border-color: rgba(255, 106, 26, 0.35);
+    }
+    h2 {
+      font-size: 1.08rem;
+      margin: 0 0 0.7rem;
+      color: var(--amber);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    ol, ul { margin: 0; padding-left: 1.25rem; color: var(--muted); }
+    li { margin-bottom: 0.42rem; }
+    strong { color: var(--text); }
+    code {
+      background: var(--surface);
+      padding: 0.12rem 0.38rem;
+      border-radius: 6px;
+      color: var(--orange-bright);
+      font-size: 0.88em;
+    }
+    .release-list { display: grid; gap: 0.65rem; }
+    .release-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.85rem 1rem;
+    }
+    .release-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.25rem;
+    }
+    .release-tag { font-weight: 750; color: var(--orange-bright); }
+    .release-date { font-size: 0.8rem; color: var(--muted); }
+    .release-notes {
+      font-size: 0.86rem;
+      color: var(--muted);
+      white-space: pre-line;
+      margin: 0.35rem 0 0.5rem;
+    }
+    .release-links { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+    .release-links a {
+      font-size: 0.82rem;
+      font-weight: 650;
+      color: var(--blue);
       text-decoration: none;
     }
-    .meta { text-align: center; font-size: 0.85rem; color: #9cd4b8; margin-top: 0.75rem; }
-    h2 { font-size: 1.05rem; margin: 0 0 0.6rem; color: #a7f3d0; }
-    ol, ul { margin: 0; padding-left: 1.2rem; color: #d5f0e0; line-height: 1.65; }
-    code { background: #062318; padding: 0.1rem 0.35rem; border-radius: 6px; color: #5bff8b; }
+    .release-links a:hover { text-decoration: underline; }
     .links {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.9rem;
+      gap: 1rem;
       justify-content: center;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       margin-top: 1.25rem;
     }
-    .links a { color: #9cd4b8; text-decoration: none; border-bottom: 1px dashed #3b8d6c; }
-    .links a:hover { color: #5bff8b; }
+    .links a {
+      color: var(--muted);
+      text-decoration: none;
+      border-bottom: 1px dashed var(--border);
+    }
+    .links a:hover { color: var(--orange); border-bottom-color: var(--orange); }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.25rem;
+      transform: translateX(-50%);
+      background: var(--orange);
+      color: #060608;
+      padding: 0.6rem 1rem;
+      border-radius: 999px;
+      font-weight: 750;
+      font-size: 0.88rem;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+    }
   </style>
 </head>
 <body>
   <main class="wrap">
-    <section class="card">
-      <div class="orb"></div>
-      <h1>REXX</h1>
-      <p class="sub">Private, Play-compliant Android Voice Assistant (<code>com.rexx.agent</code>)</p>
-      <a class="btn" href="https://github.com/kiran92345/rexx/releases/latest">Download Android APK (GitHub Releases)</a>
-      <p class="meta">Android 8.0+ (minSdk 26) • targetSdk 36 • English, Telugu, Hindi, Kannada, Malayalam, Tamil</p>
-      <p class="meta">Note: REXX is a native Android app — it installs on Android phones via APK rather than running inside a browser.</p>
+    <section class="card hero">
+      <div class="orb-wrap" aria-hidden="true">
+        <div class="orb-ring"></div>
+        <div class="orb"></div>
+      </div>
+      <h1>REXX<span>.ai</span></h1>
+      <p class="sub">
+        Voice-controlled Android assistant with automatic detection for English, Telugu, Hindi, Kannada, Malayalam &amp; Tamil.
+      </p>
+
+      <div class="badges">
+        <span class="badge" id="versionBadge"><span class="dot"></span> Loading version…</span>
+        <span class="badge live" id="sourceBadge"><span class="dot"></span> Android 8.0–16</span>
+      </div>
+
+      <div class="btn-stack">
+        <a id="personalBtn" class="btn btn-primary" href="https://github.com/kiran92345/rexx/releases/latest">
+          <span class="btn-label">
+            <span>Download REXX Personal</span>
+            <span class="btn-meta" id="personalMeta">app-personal-debug.apk • Autonomous agent + full voice</span>
+          </span>
+          <span class="btn-arrow">↓</span>
+        </a>
+        <a id="playBtn" class="btn btn-secondary" href="https://github.com/kiran92345/rexx/releases/latest">
+          <span class="btn-label">
+            <span>Download REXX Play Safe</span>
+            <span class="btn-meta" id="playMeta">app-play-debug.apk • Deterministic scripts &amp; Intents</span>
+          </span>
+          <span class="btn-arrow">↓</span>
+        </a>
+      </div>
+
+      <div class="actions-row">
+        <button class="pill-btn" id="copyBtn" type="button">Copy link for phone</button>
+        <button class="pill-btn" id="refreshBtn" type="button">Check latest version</button>
+      </div>
+
+      <div id="statusNotice" class="notice ok" style="display:none;"></div>
     </section>
 
     <section class="card">
-      <h2>How to Install (Test Build)</h2>
+      <h2>
+        <span>How to Install on Your Phone</span>
+      </h2>
       <ol>
-        <li>Open <strong>Releases</strong> above and download <code>app-debug.apk</code> (~31 MB).</li>
-        <li>Allow <strong>Install unknown apps</strong> for your browser when prompted.</li>
+        <li>Open this page in Chrome on your Android phone and tap <strong>Download REXX Personal</strong> (recommended for testing) or <strong>Play Safe</strong>.</li>
+        <li>When prompted, tap <strong>Settings → Allow from this source</strong> to install the APK.</li>
         <li>If Play Protect warns about an unknown developer, tap <strong>More details → Install anyway</strong>.</li>
-        <li>Pick your language and tap <strong>Continue offline on this device</strong> to start immediately.</li>
+        <li><strong>Android 13–16 tip (Restricted Settings):</strong> to enable Accessibility or Notification Access on a sideloaded APK, try toggling it once, then go to <strong>App Info → ⋮ → Allow restricted settings</strong>, confirm your lock screen, and turn it ON.</li>
       </ol>
     </section>
 
     <section class="card">
-      <h2>What to Try</h2>
-      <ul>
-        <li><code>Open YouTube</code>, <code>Turn on flashlight</code>, <code>Set an alarm for 6:30 AM</code>, <code>Take a photo</code>, or <code>What is the weather in Hyderabad?</code></li>
-        <li>Code-mixed Indic speech: <code>YouTube తెరువు</code>, <code>फ्लैशलाइट चालू करो</code>, <code>YouTube ತೆರೆ</code>, <code>YouTube തുറക്കൂ</code>, <code>YouTube திற</code></li>
-        <li>Privacy check: <code>Open PhonePe and pay 500</code> — refused by hard-coded blocklist.</li>
-        <li><strong>Settings → Activation → Floating button</strong> &amp; Light/Dark themes.</li>
-      </ul>
-      <div style="text-align:center;">
-        <a class="btn-secondary" href="https://github.com/kiran92345/rexx">View source on GitHub →</a>
+      <h2>
+        <span>Latest Release &amp; Version History</span>
+        <span style="font-size:0.8rem;color:var(--muted);" id="historyStatus">Syncing…</span>
+      </h2>
+      <div class="release-list" id="releaseList">
+        <div class="release-item">
+          <div class="release-top">
+            <span class="release-tag" id="fallbackVersion">v1.0.0</span>
+            <span class="release-date" id="fallbackDate">Current build</span>
+          </div>
+          <p class="release-notes">
+            Checking GitHub Releases for uploaded APK assets. Any new release you publish on GitHub automatically updates the download buttons above without redeploying!
+          </p>
+          <div class="release-links">
+            <a href="https://github.com/kiran92345/rexx/releases" target="_blank" rel="noopener">Open GitHub Releases →</a>
+          </div>
+        </div>
       </div>
+    </section>
+
+    <section class="card">
+      <h2>What's New in REXX v2</h2>
+      <ul>
+        <li><strong>Auto language detection</strong> — speak naturally in English, Telugu, Hindi, Kannada, Malayalam, Tamil, or mixed speech without picking a language upfront.</li>
+        <li><strong>96dp animated floating circle</strong> — draggable overlay with live voice-amplitude waves &amp; lock-screen assistant support (<code>ROLE_ASSISTANT</code>).</li>
+        <li><strong>Professional Email drafter &amp; in-app search</strong> — drafts structured emails and searches apps like Flipkart, Swiggy, Zomato, Spotify &amp; Maps.</li>
+        <li><strong>Obsidian / Orange / Red / Electric Blue UI</strong> — real velvet fur textures, Light &amp; Dark themes, and hard privacy blocks (never touches banking, UPI, passwords, or OTPs).</li>
+      </ul>
     </section>
 
     <nav class="links">
       <a href="./privacy-policy.html">Privacy Policy</a>
       <a href="./delete-account.html">Account Deletion</a>
-      <a href="https://github.com/kiran92345/rexx/releases">All Releases</a>
+      <a href="https://github.com/kiran92345/rexx/releases" target="_blank" rel="noopener">All Releases</a>
+      <a href="https://github.com/kiran92345/rexx" target="_blank" rel="noopener">GitHub Source</a>
     </nav>
   </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const REPO = "kiran92345/rexx";
+    const FALLBACK_RELEASES = `https://github.com/${REPO}/releases`;
+    const FALLBACK_LATEST = `https://github.com/${REPO}/releases/latest`;
+
+    const el = (id) => document.getElementById(id);
+
+    function formatBytes(bytes) {
+      if (!bytes || isNaN(bytes)) return "";
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return "";
+      return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    }
+
+    function showToast(msg) {
+      const t = el("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(window.__rexxToastTimer);
+      window.__rexxToastTimer = setTimeout(() => { t.style.display = "none"; }, 2200);
+    }
+
+    function setNotice(msg, isWarn = false) {
+      const box = el("statusNotice");
+      box.textContent = msg;
+      box.className = isWarn ? "notice" : "notice ok";
+      box.style.display = "block";
+    }
+
+    function applyAssetsFromRelease(release) {
+      const assets = Array.isArray(release.assets) ? release.assets : [];
+      const personal = assets.find((a) => /personal.*\.apk$/i.test(a.name)) ||
+        assets.find((a) => /app-debug\.apk$/i.test(a.name));
+      const play = assets.find((a) => /play.*\.apk$/i.test(a.name));
+
+      const personalBtn = el("personalBtn");
+      const playBtn = el("playBtn");
+
+      if (personal) {
+        personalBtn.href = personal.browser_download_url;
+        el("personalMeta").textContent = `${personal.name} • ${formatBytes(personal.size)} • Direct APK download`;
+      } else {
+        personalBtn.href = release.html_url || FALLBACK_LATEST;
+      }
+
+      if (play) {
+        playBtn.href = play.browser_download_url;
+        el("playMeta").textContent = `${play.name} • ${formatBytes(play.size)} • Direct APK download`;
+      } else {
+        playBtn.href = release.html_url || FALLBACK_LATEST;
+      }
+    }
+
+    function renderReleases(releases, localMeta) {
+      const container = el("releaseList");
+      container.innerHTML = "";
+
+      if (!releases || releases.length === 0) {
+        const div = document.createElement("div");
+        div.className = "release-item";
+        const vLabel = localMeta ? `v${localMeta.versionName} (build ${localMeta.versionCode})` : "Latest build";
+        div.innerHTML = `
+          <div class="release-top">
+            <span class="release-tag">${vLabel}</span>
+            <span class="release-date">${localMeta ? formatDate(localMeta.updatedAt) : "Ready"}</span>
+          </div>
+          <p class="release-notes">No GitHub Release APK has been uploaded yet. Upload <code>app-personal-debug.apk</code> and <code>app-play-debug.apk</code> under GitHub Releases, and this page will automatically switch to direct 1-tap APK downloads.</p>
+          <div class="release-links">
+            <a href="${FALLBACK_RELEASES}" target="_blank" rel="noopener">Open GitHub Releases →</a>
+          </div>`;
+        container.appendChild(div);
+        el("historyStatus").textContent = "Awaiting release upload";
+        setNotice("Tip: Publish a GitHub Release with app-personal-debug.apk & app-play-debug.apk to enable direct 1-tap phone downloads.", true);
+        return;
+      }
+
+      el("historyStatus").textContent = `${releases.length} release${releases.length > 1 ? "s" : ""}`;
+      releases.forEach((rel, idx) => {
+        const div = document.createElement("div");
+        div.className = "release-item";
+        const tag = rel.tag_name || rel.name || `Release ${idx + 1}`;
+        const notes = (rel.body || "REXX Android build.").trim().slice(0, 260);
+        const apks = (rel.assets || []).filter((a) => /\.apk$/i.test(a.name));
+        const linksHtml = apks.length > 0
+          ? apks.map((a) => `<a href="${a.browser_download_url}">↓ ${a.name} (${formatBytes(a.size)})</a>`).join("")
+          : `<a href="${rel.html_url}" target="_blank" rel="noopener">View release notes →</a>`;
+
+        div.innerHTML = `
+          <div class="release-top">
+            <span class="release-tag">${tag}${idx === 0 ? " (Latest)" : ""}</span>
+            <span class="release-date">${formatDate(rel.published_at)}</span>
+          </div>
+          <p class="release-notes">${notes.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>
+          <div class="release-links">${linksHtml}</div>`;
+        container.appendChild(div);
+      });
+    }
+
+    async function loadVersionInfo(manual = false) {
+      let localMeta = null;
+      try {
+        const res = await fetch(`./version.json?t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) {
+          localMeta = await res.json();
+          el("versionBadge").innerHTML = `<span class="dot"></span> v${localMeta.versionName} (build ${localMeta.versionCode})`;
+          el("fallbackVersion").textContent = `v${localMeta.versionName}`;
+          el("fallbackDate").textContent = formatDate(localMeta.updatedAt) || "Current build";
+        }
+      } catch (_) {}
+
+      try {
+        const relRes = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=6`, {
+          headers: { Accept: "application/vnd.github+json" },
+          cache: "no-store"
+        });
+        if (relRes.status === 404) {
+          renderReleases([], localMeta);
+          return;
+        }
+        if (!relRes.ok) throw new Error(`HTTP ${relRes.status}`);
+        const releases = await relRes.json();
+        if (Array.isArray(releases) && releases.length > 0) {
+          const latest = releases[0];
+          const latestTag = latest.tag_name || latest.name || "";
+          if (latestTag) {
+            el("versionBadge").innerHTML = `<span class="dot"></span> ${latestTag} (Latest)`;
+            el("sourceBadge").innerHTML = `<span class="dot"></span> Live from GitHub Releases`;
+          }
+          applyAssetsFromRelease(latest);
+          renderReleases(releases, localMeta);
+          if (manual) showToast(`Up to date: ${latestTag || "latest"}`);
+          else setNotice(`Latest release ${latestTag} is ready for Android 8.0–16 phones.`);
+        } else {
+          renderReleases([], localMeta);
+          if (manual) showToast("No GitHub Releases published yet");
+        }
+      } catch (_) {
+        el("historyStatus").textContent = "Using repo version";
+        if (manual) showToast("Could not reach GitHub API — showing repo version");
+      }
+    }
+
+    el("copyBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        showToast("Download link copied!");
+      } catch (_) {
+        showToast("Copy URL from your browser address bar");
+      }
+    });
+
+    el("refreshBtn").addEventListener("click", () => loadVersionInfo(true));
+    loadVersionInfo(false);
+  </script>
 </body>
 </html>

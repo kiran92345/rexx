@@ -1,0 +1,38 @@
+{
+  "appName": "REXX",
+  "packageName": "com.rexx.agent",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "minAndroid": "Android 8.0+ (API 26)",
+  "targetAndroid": "Android 16 (API 36)",
+  "languages": [
+    "English",
+    "Telugu",
+    "Hindi",
+    "Kannada",
+    "Malayalam",
+    "Tamil"
+  ],
+  "updatedAt": "2026-12-28T06:49:38.453Z",
+  "repo": "kiran92345/rexx",
+  "releasesUrl": "https://github.com/kiran92345/rexx/releases",
+  "latestReleaseUrl": "https://github.com/kiran92345/rexx/releases/latest",
+  "latestReleaseApi": "https://api.github.com/repos/kiran92345/rexx/releases/latest",
+  "allReleasesApi": "https://api.github.com/repos/kiran92345/rexx/releases?per_page=6",
+  "flavors": [
+    {
+      "id": "personal",
+      "label": "REXX Personal",
+      "assetName": "app-personal-debug.apk",
+      "fallbackUrl": "https://github.com/kiran92345/rexx/releases/latest",
+      "description": "Full voice assistant + 96dp floating circle + optional autonomous Accessibility agent."
+    },
+    {
+      "id": "play",
+      "label": "REXX Play Safe",
+      "assetName": "app-play-debug.apk",
+      "fallbackUrl": "https://github.com/kiran92345/rexx/releases/latest",
+      "description": "Play-compliant deterministic build with Intents & fixed scripts only."
+    }
+  ]
+}
