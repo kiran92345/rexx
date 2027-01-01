@@ -53,7 +53,7 @@ fun OnboardingScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(12.dp))
-            RexxOrb(state = AssistantState.LISTENING, onClick = {}, size = 164.dp)
+            RexxOrb(state = AssistantState.LISTENING, onClick = onContinueToAuth, size = 164.dp)
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = "Meet REXX",

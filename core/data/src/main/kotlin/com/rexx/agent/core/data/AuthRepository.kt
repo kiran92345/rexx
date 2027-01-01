@@ -149,12 +149,26 @@ class FirebaseAuthRepository @Inject constructor(
             val result = auth.createUserWithEmailAndPassword(email.trim(), password).await()
             val user = result.user ?: return AuthOutcome.Error("Could not create account.")
             if (name.isNotBlank()) {
-                user.updateProfile(
-                    userProfileChangeRequest { displayName = name.trim().take(60) }
-                ).await()
+                try {
+                    user.updateProfile(
+                        userProfileChangeRequest { displayName = name.trim().take(60) }
+                    ).await()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Best-effort profile name update
+                }
             }
-            user.sendEmailVerification().await()
+            try {
+                user.sendEmailVerification().await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // User can tap Resend on verification screen
+            }
             AuthOutcome.Success(user.toAuthUser())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: FirebaseAuthUserCollisionException) {
             AuthOutcome.Error("An account with this email already exists. Try signing in.")
         } catch (_: FirebaseAuthInvalidCredentialsException) {
@@ -331,7 +345,9 @@ class FirebaseAuthRepository @Inject constructor(
         return try {
             val tokenResult = user.getIdToken(false).await()
             val authTimeMs = tokenResult.authTimestamp * 1000L
-            (System.currentTimeMillis() - authTimeMs) in 0L..maxAgeMillis
+            (System.currentTimeMillis() - authTimeMs) in -60_000L..maxAgeMillis
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             false
         }

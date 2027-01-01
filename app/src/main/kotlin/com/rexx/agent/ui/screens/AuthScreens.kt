@@ -117,7 +117,6 @@ fun SignInScreen(
                                     localError = "Password must be at least 6 characters."
                                 } else {
                                     onSignInEmail(email.trim(), password)
-                                    passwordState.edit { replace(0, length, "") }
                                 }
                             },
                             enabled = !isBusy,
@@ -240,7 +239,6 @@ fun SignUpScreen(
                                     password.length < 6 -> localError = "Use at least 6 characters."
                                     else -> {
                                         onSignUp(name.trim(), email.trim(), password)
-                                        passwordState.edit { replace(0, length, "") }
                                     }
                                 }
                             },

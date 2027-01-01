@@ -52,6 +52,9 @@ interface HistoryDao {
     @Query("UPDATE history SET aiReported = 1 WHERE id = :id")
     suspend fun markReported(id: String)
 
+    @Query("DELETE FROM history WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     @Query("DELETE FROM history")
     suspend fun clearAll()
 }
@@ -98,10 +101,13 @@ fun HistoryEntity.toModel(): HistoryItem = HistoryItem(
     source = CommandSource.entries.firstOrNull { it.name == source } ?: CommandSource.RULE_ENGINE,
     timestampLabel = timestampLabel,
     succeeded = succeeded,
-    aiReported = aiReported
+    aiReported = aiReported,
+    timestampEpochMs = timestampEpochMs
 )
 
-fun HistoryItem.toEntity(epochMs: Long = System.currentTimeMillis()): HistoryEntity = HistoryEntity(
+fun HistoryItem.toEntity(
+    epochMs: Long = if (timestampEpochMs > 0L) timestampEpochMs else System.currentTimeMillis()
+): HistoryEntity = HistoryEntity(
     id = id,
     transcript = transcript,
     reply = reply,

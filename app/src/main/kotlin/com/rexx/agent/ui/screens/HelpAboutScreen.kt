@@ -41,7 +41,7 @@ fun HelpAboutScreen(
         ) {
             RexxTopHeader(
                 title = "Help, troubleshooting & about",
-                subtitle = "REXX (rex.agent) • v0.1.0 Phase 1",
+                subtitle = "REXX (${com.rexx.agent.BuildConfig.APPLICATION_ID}) • v${com.rexx.agent.BuildConfig.VERSION_NAME}",
                 onBack = onBack
             )
 

@@ -43,6 +43,7 @@ import com.rexx.agent.core.model.ThemeMode
 import com.rexx.agent.core.model.UserSettings
 import com.rexx.agent.core.model.VisualQualityMode
 import com.rexx.agent.core.rules.ContactCandidate
+import com.rexx.agent.core.rules.RexxCommand
 import com.rexx.agent.core.rules.RuleEngine
 import com.rexx.agent.feature.activation.AssistantOverlayAction
 import com.rexx.agent.feature.activation.AssistantRoleHelper
@@ -120,6 +121,8 @@ data class RexxUiState(
     val disambiguationOptions: List<ContactCandidate> = emptyList(),
     val pendingContactAction: PendingContactAction? = null,
     val openCameraEvent: Boolean = false,
+    val openHistoryEvent: Boolean = false,
+    val pendingClearHistoryConfirm: Boolean = false,
     val snackbarMessage: String? = null
 )
 
@@ -166,9 +169,11 @@ class RexxAppViewModel @Inject constructor(
         viewModelScope.launch {
             settingsStore.settingsFlow.collect { saved ->
                 _uiState.update { current ->
+                    val isDefaultGreeting = current.lastReply.isBlank() ||
+                        AppLanguage.entries.any { it.sampleGreeting == current.lastReply }
                     current.copy(
                         settings = saved,
-                        lastReply = if (current.assistantState == AssistantState.IDLE) {
+                        lastReply = if (current.assistantState == AssistantState.IDLE && isDefaultGreeting) {
                             saved.primaryLanguage.sampleGreeting
                         } else {
                             current.lastReply
@@ -855,33 +860,143 @@ class RexxAppViewModel @Inject constructor(
                     pendingContactAction = null
                 )
             }
-            val outcome = when (parsed) {
-                is com.rexx.agent.core.rules.RexxCommand.SystemNav -> {
-                    val navResult = automationBridge.performNav(parsed.action)
-                    navResult.fold(
-                        onSuccess = { ExecutionOutcome.Spoken(it, true) },
-                        onFailure = { ExecutionOutcome.Spoken(it.message ?: "Enable Accessibility to run that.", false) }
-                    )
-                }
-                com.rexx.agent.core.rules.RexxCommand.ReadNotifications -> {
-                    val notifResult = automationBridge.readNotificationsAloud()
-                    notifResult.fold(
-                        onSuccess = { ExecutionOutcome.Spoken(it, true) },
-                        onFailure = { ExecutionOutcome.Spoken(it.message ?: "Notification Access is off.", false) }
-                    )
-                }
-                is com.rexx.agent.core.rules.RexxCommand.DraftEmail -> {
-                    handleDraftEmail(parsed.recipientQuery, parsed.concern, lang)
-                    return@launch
-                }
-                com.rexx.agent.core.rules.RexxCommand.ConfirmSendDraft -> {
-                    confirmSendPendingEmail()
-                    return@launch
-                }
-                else -> commandExecutor.execute(parsed, lang, stateSnap.settings.manualCity)
-            }
+            val outcome = executeParsedCommand(
+                parsed = parsed,
+                lang = lang,
+                city = stateSnap.settings.manualCity
+            ) ?: return@launch
             applyExecutionOutcome(rawText, lang, outcome, fromVoiceTurn = fromVoiceTurn)
         }
+    }
+
+    private suspend fun executeParsedCommand(
+        parsed: RexxCommand,
+        lang: AppLanguage,
+        city: String
+    ): ExecutionOutcome? = when (parsed) {
+        is RexxCommand.SystemNav -> {
+            val navResult = automationBridge.performNav(parsed.action)
+            navResult.fold(
+                onSuccess = { ExecutionOutcome.Spoken(it, true) },
+                onFailure = { ExecutionOutcome.Spoken(it.message ?: "Enable Accessibility to run that.", false) }
+            )
+        }
+        RexxCommand.ReadNotifications -> {
+            val notifResult = automationBridge.readNotificationsAloud()
+            notifResult.fold(
+                onSuccess = { ExecutionOutcome.Spoken(it, true) },
+                onFailure = { ExecutionOutcome.Spoken(it.message ?: "Notification Access is off.", false) }
+            )
+        }
+        is RexxCommand.DraftEmail -> {
+            handleDraftEmail(parsed.recipientQuery, parsed.concern, lang)
+            null
+        }
+        RexxCommand.ConfirmSendDraft -> {
+            confirmSendPendingEmail()
+            null
+        }
+        RexxCommand.OpenHistory -> {
+            val count = _uiState.value.history.size
+            val msg = if (count == 0) {
+                "Opening history. No commands saved yet."
+            } else {
+                "Opening history ($count entries)."
+            }
+            _uiState.update {
+                it.copy(
+                    assistantState = AssistantState.SUCCESS,
+                    lastReply = msg,
+                    lastReplyFromAi = false,
+                    openHistoryEvent = true
+                )
+            }
+            ttsSpeaker.speak(msg, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
+            null
+        }
+        RexxCommand.ClearHistory -> {
+            val count = _uiState.value.history.size
+            if (count == 0) {
+                val msg = "Your on-device history is already empty."
+                _uiState.update {
+                    it.copy(
+                        assistantState = AssistantState.IDLE,
+                        lastReply = msg,
+                        lastReplyFromAi = false
+                    )
+                }
+                ttsSpeaker.speak(msg, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
+            } else {
+                val msg = "Please confirm to clear $count history entries."
+                _uiState.update {
+                    it.copy(
+                        assistantState = AssistantState.IDLE,
+                        lastReply = msg,
+                        lastReplyFromAi = false,
+                        pendingClearHistoryConfirm = true
+                    )
+                }
+                ttsSpeaker.speak(msg, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
+            }
+            null
+        }
+        RexxCommand.RepeatLastCommand -> {
+            val lastItem = _uiState.value.history.firstOrNull { item ->
+                val cmd = RuleEngine.parse(item.transcript, item.language)
+                item.transcript.isNotBlank() &&
+                    cmd !is RexxCommand.OpenHistory &&
+                    cmd !is RexxCommand.ClearHistory &&
+                    cmd !is RexxCommand.RepeatLastCommand
+            }
+            if (lastItem == null) {
+                val msg = "No previous command in history yet."
+                _uiState.update {
+                    it.copy(
+                        assistantState = AssistantState.IDLE,
+                        lastReply = msg,
+                        lastReplyFromAi = false
+                    )
+                }
+                ttsSpeaker.speak(msg, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
+            } else {
+                _uiState.update { it.copy(liveTranscript = lastItem.transcript) }
+                val repeatedCmd = RuleEngine.parse(lastItem.transcript, lastItem.language)
+                val repeatedOutcome = executeParsedCommand(repeatedCmd, lastItem.language, city)
+                if (repeatedOutcome != null) {
+                    applyExecutionOutcome(
+                        transcript = lastItem.transcript,
+                        lang = lastItem.language,
+                        outcome = repeatedOutcome,
+                        fromVoiceTurn = false,
+                        source = CommandSource.RULE_ENGINE
+                    )
+                }
+            }
+            null
+        }
+        else -> commandExecutor.execute(parsed, lang, city)
+    }
+
+    private suspend fun recordHistory(
+        transcript: String,
+        reply: String,
+        language: AppLanguage,
+        source: CommandSource,
+        succeeded: Boolean
+    ) {
+        val now = System.currentTimeMillis()
+        historyDao.upsert(
+            HistoryItem(
+                id = UUID.randomUUID().toString(),
+                transcript = transcript,
+                reply = reply,
+                language = language,
+                source = source,
+                timestampLabel = "Just now",
+                succeeded = succeeded,
+                timestampEpochMs = now
+            ).toEntity(now)
+        )
     }
 
     private fun runRoutineSteps(rawTrigger: String, routine: Routine, lang: AppLanguage) {
@@ -899,16 +1014,17 @@ class RexxAppViewModel @Inject constructor(
             var executed = 0
             for (step in routine.steps) {
                 val cmd = RuleEngine.parse(step.label, routine.language)
-                if (cmd is com.rexx.agent.core.rules.RexxCommand.RexStop) {
+                if (cmd is RexxCommand.RexStop) {
                     rexStop()
                     return@launch
                 }
-                val outcome = commandExecutor.execute(cmd, routine.language, city)
+                val outcome = executeParsedCommand(cmd, routine.language, city)
                 if (outcome is ExecutionOutcome.Spoken && !outcome.succeeded) {
                     applyExecutionOutcome(
-                        rawTrigger,
-                        lang,
-                        ExecutionOutcome.Spoken("Routine stopped at \"${step.label}\": ${outcome.message}", false)
+                        transcript = rawTrigger,
+                        lang = lang,
+                        outcome = ExecutionOutcome.Spoken("Routine stopped at \"${step.label}\": ${outcome.message}", false),
+                        source = CommandSource.ROUTINE
                     )
                     return@launch
                 }
@@ -916,16 +1032,12 @@ class RexxAppViewModel @Inject constructor(
                 delay(250)
             }
             val msg = "Finished routine \"${routine.name}\" ($executed/${routine.steps.size} steps)."
-            historyDao.upsert(
-                HistoryItem(
-                    id = UUID.randomUUID().toString(),
-                    transcript = rawTrigger,
-                    reply = msg,
-                    language = lang,
-                    source = CommandSource.ROUTINE,
-                    timestampLabel = "Just now",
-                    succeeded = true
-                ).toEntity()
+            recordHistory(
+                transcript = rawTrigger,
+                reply = msg,
+                language = lang,
+                source = CommandSource.ROUTINE,
+                succeeded = true
             )
             _uiState.update { it.copy(assistantState = AssistantState.SUCCESS, lastReply = msg) }
             ttsSpeaker.speak(msg, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
@@ -959,11 +1071,25 @@ class RexxAppViewModel @Inject constructor(
         _uiState.update { it.copy(openCameraEvent = false) }
     }
 
+    fun consumeHistoryEvent() {
+        _uiState.update { it.copy(openHistoryEvent = false) }
+    }
+
     fun onCameraPhotoResult(message: String) {
         val lang = _uiState.value.settings.primaryLanguage
+        val ok = message.startsWith("Photo saved")
+        viewModelScope.launch {
+            recordHistory(
+                transcript = _uiState.value.liveTranscript.ifBlank { "Take a photo" },
+                reply = message,
+                language = lang,
+                source = CommandSource.RULE_ENGINE,
+                succeeded = ok
+            )
+        }
         _uiState.update {
             it.copy(
-                assistantState = if (message.startsWith("Photo saved")) AssistantState.SUCCESS else AssistantState.ERROR,
+                assistantState = if (ok) AssistantState.SUCCESS else AssistantState.ERROR,
                 lastReply = message,
                 snackbarMessage = message
             )
@@ -975,25 +1101,26 @@ class RexxAppViewModel @Inject constructor(
         transcript: String,
         lang: AppLanguage,
         outcome: ExecutionOutcome,
-        fromVoiceTurn: Boolean = false
+        fromVoiceTurn: Boolean = false,
+        source: CommandSource = CommandSource.RULE_ENGINE,
+        allowAiFallback: Boolean = true
     ) {
         when (outcome) {
             is ExecutionOutcome.Spoken -> {
-                val historyItem = HistoryItem(
-                    id = UUID.randomUUID().toString(),
+                recordHistory(
                     transcript = transcript,
                     reply = outcome.message,
                     language = lang,
-                    source = CommandSource.RULE_ENGINE,
-                    timestampLabel = "Just now",
+                    source = source,
                     succeeded = outcome.succeeded
                 )
-                historyDao.upsert(historyItem.toEntity())
+                val fromAi = source == CommandSource.GEMINI_PROXY
                 _uiState.update {
                     it.copy(
                         assistantState = if (outcome.succeeded) AssistantState.SPEAKING else AssistantState.ERROR,
                         lastReply = outcome.message,
-                        lastReplyFromAi = false
+                        lastReplyFromAi = fromAi,
+                        lastReplyReported = if (fromAi) false else it.lastReplyReported
                     )
                 }
                 ttsSpeaker.speak(
@@ -1028,6 +1155,8 @@ class RexxAppViewModel @Inject constructor(
                     it.copy(
                         assistantState = AssistantState.IDLE,
                         lastReply = outcome.explanation,
+                        lastReplyFromAi = source == CommandSource.GEMINI_PROXY,
+                        lastReplyReported = if (source == CommandSource.GEMINI_PROXY) false else it.lastReplyReported,
                         pendingPermissionRequest = outcome.permission
                     )
                 }
@@ -1037,6 +1166,8 @@ class RexxAppViewModel @Inject constructor(
                     it.copy(
                         assistantState = AssistantState.SPEAKING,
                         lastReply = outcome.prompt,
+                        lastReplyFromAi = source == CommandSource.GEMINI_PROXY,
+                        lastReplyReported = if (source == CommandSource.GEMINI_PROXY) false else it.lastReplyReported,
                         disambiguationPrompt = outcome.prompt,
                         disambiguationOptions = outcome.options,
                         pendingContactAction = outcome.pendingAction
@@ -1054,11 +1185,19 @@ class RexxAppViewModel @Inject constructor(
                     it.copy(
                         assistantState = AssistantState.SUCCESS,
                         lastReply = "Opening Camera preview…",
+                        lastReplyFromAi = source == CommandSource.GEMINI_PROXY,
                         openCameraEvent = true
                     )
                 }
             }
             is ExecutionOutcome.DeferredToPhase4 -> {
+                recordHistory(
+                    transcript = transcript,
+                    reply = outcome.message,
+                    language = lang,
+                    source = source,
+                    succeeded = false
+                )
                 _uiState.update {
                     it.copy(
                         assistantState = AssistantState.IDLE,
@@ -1068,6 +1207,20 @@ class RexxAppViewModel @Inject constructor(
                 ttsSpeaker.speak(outcome.message, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
             }
             is ExecutionOutcome.FallbackToAi -> {
+                if (!allowAiFallback) {
+                    val msg = "I couldn't match \"$transcript\" to a supported command."
+                    recordHistory(transcript, msg, lang, CommandSource.GEMINI_PROXY, succeeded = false)
+                    _uiState.update {
+                        it.copy(
+                            assistantState = AssistantState.ERROR,
+                            lastReply = msg,
+                            lastReplyFromAi = true,
+                            lastReplyReported = false
+                        )
+                    }
+                    ttsSpeaker.speak(msg, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
+                    return
+                }
                 _uiState.update {
                     it.copy(
                         assistantState = AssistantState.THINKING,
@@ -1076,53 +1229,36 @@ class RexxAppViewModel @Inject constructor(
                 }
                 when (val aiRes = geminiProxyClient.classifyFallback(BuildConfig.WORKER_BASE_URL, transcript, lang)) {
                     is AiProxyResult.Matched -> {
-                        if (aiRes.command is com.rexx.agent.core.rules.RexxCommand.Unknown) {
+                        if (aiRes.command is RexxCommand.Unknown) {
                             val msg = "I couldn't match \"$transcript\" to a supported command."
-                            historyDao.upsert(
-                                HistoryItem(
-                                    id = UUID.randomUUID().toString(),
-                                    transcript = transcript,
-                                    reply = msg,
-                                    language = lang,
-                                    source = CommandSource.GEMINI_PROXY,
-                                    timestampLabel = "Just now",
-                                    succeeded = false
-                                ).toEntity()
-                            )
-                            _uiState.update {
-                                it.copy(assistantState = AssistantState.ERROR, lastReply = msg, lastReplyFromAi = true)
-                            }
-                            ttsSpeaker.speak(msg, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
-                        } else {
-                            val execOutcome = commandExecutor.execute(
-                                aiRes.command, lang, _uiState.value.settings.manualCity
-                            )
-                            val ok = (execOutcome as? ExecutionOutcome.Spoken)?.succeeded ?: true
-                            val reply = (execOutcome as? ExecutionOutcome.Spoken)?.message
-                                ?: "Matched command via AI fallback."
-                            historyDao.upsert(
-                                HistoryItem(
-                                    id = UUID.randomUUID().toString(),
-                                    transcript = transcript,
-                                    reply = reply,
-                                    language = lang,
-                                    source = CommandSource.GEMINI_PROXY,
-                                    timestampLabel = "Just now",
-                                    succeeded = ok
-                                ).toEntity()
-                            )
+                            recordHistory(transcript, msg, lang, CommandSource.GEMINI_PROXY, succeeded = false)
                             _uiState.update {
                                 it.copy(
-                                    assistantState = if (ok) AssistantState.SPEAKING else AssistantState.ERROR,
-                                    lastReply = reply,
+                                    assistantState = AssistantState.ERROR,
+                                    lastReply = msg,
                                     lastReplyFromAi = true,
                                     lastReplyReported = false
                                 )
                             }
-                            ttsSpeaker.speak(reply, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
+                            ttsSpeaker.speak(msg, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
+                        } else {
+                            val execOutcome = executeParsedCommand(
+                                parsed = aiRes.command,
+                                lang = lang,
+                                city = _uiState.value.settings.manualCity
+                            ) ?: return
+                            applyExecutionOutcome(
+                                transcript = transcript,
+                                lang = lang,
+                                outcome = execOutcome,
+                                fromVoiceTurn = fromVoiceTurn,
+                                source = CommandSource.GEMINI_PROXY,
+                                allowAiFallback = false
+                            )
                         }
                     }
                     is AiProxyResult.QuotaExhausted -> {
+                        recordHistory(transcript, aiRes.message, lang, CommandSource.GEMINI_PROXY, succeeded = false)
                         _uiState.update {
                             it.copy(
                                 assistantState = AssistantState.ERROR,
@@ -1133,6 +1269,7 @@ class RexxAppViewModel @Inject constructor(
                         ttsSpeaker.speak(aiRes.message, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
                     }
                     is AiProxyResult.Unavailable -> {
+                        recordHistory(transcript, aiRes.message, lang, CommandSource.GEMINI_PROXY, succeeded = false)
                         _uiState.update {
                             it.copy(
                                 assistantState = AssistantState.ERROR,
@@ -1209,13 +1346,22 @@ class RexxAppViewModel @Inject constructor(
             "Review and tap Send in your mail app."
         }
         val spoken = ((openOutcome as? ExecutionOutcome.Spoken)?.message ?: "Draft prepared.") + " " + hint
+        val fromAi = draft.provider != "local-template"
+        recordHistory(
+            transcript = _uiState.value.liveTranscript.ifBlank { "Draft email: $concern" },
+            reply = spoken,
+            language = lang,
+            source = if (fromAi) CommandSource.GEMINI_PROXY else CommandSource.RULE_ENGINE,
+            succeeded = (openOutcome as? ExecutionOutcome.Spoken)?.succeeded ?: true
+        )
         _uiState.update {
             it.copy(
                 assistantState = AssistantState.SUCCESS,
                 pendingEmailDraft = draft,
                 pendingEmailRecipient = recipientQuery,
                 lastReply = spoken,
-                lastReplyFromAi = draft.provider != "local-template"
+                lastReplyFromAi = fromAi,
+                lastReplyReported = if (fromAi) false else it.lastReplyReported
             )
         }
         ttsSpeaker.speak(spoken, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
@@ -1273,7 +1419,15 @@ class RexxAppViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
+            val lang = _uiState.value.settings.primaryLanguage
             val res = agentRunner.trySendPreparedEmail(draft.subject)
+            recordHistory(
+                transcript = "Send email: ${draft.subject}",
+                reply = res.summary,
+                language = lang,
+                source = CommandSource.RULE_ENGINE,
+                succeeded = res.succeeded
+            )
             _uiState.update {
                 it.copy(
                     assistantState = if (res.succeeded) AssistantState.SUCCESS else AssistantState.IDLE,
@@ -1282,7 +1436,6 @@ class RexxAppViewModel @Inject constructor(
                     snackbarMessage = res.summary
                 )
             }
-            val lang = _uiState.value.settings.primaryLanguage
             ttsSpeaker.speak(res.summary, lang, _uiState.value.settings.speechRate, _uiState.value.settings.speechPitch)
         }
     }
@@ -1293,10 +1446,18 @@ class RexxAppViewModel @Inject constructor(
 
     fun runAutonomousGoal(goal: String) {
         viewModelScope.launch {
+            val lang = _uiState.value.settings.primaryLanguage
             _uiState.update {
                 it.copy(assistantState = AssistantState.THINKING, lastReply = "Planning steps for \"$goal\"…")
             }
             val res = agentRunner.runGoal(goal)
+            recordHistory(
+                transcript = goal,
+                reply = res.summary,
+                language = lang,
+                source = CommandSource.RULE_ENGINE,
+                succeeded = res.succeeded
+            )
             _uiState.update {
                 it.copy(
                     assistantState = if (res.succeeded) AssistantState.SUCCESS else AssistantState.ERROR,
@@ -1323,15 +1484,49 @@ class RexxAppViewModel @Inject constructor(
 
     fun reportHistoryItem(itemId: String) {
         viewModelScope.launch {
+            val item = _uiState.value.history.firstOrNull { it.id == itemId }
+            val sent = geminiProxyClient.reportAiReply(
+                workerBaseUrl = BuildConfig.WORKER_BASE_URL,
+                language = item?.language ?: _uiState.value.settings.primaryLanguage
+            )
             historyDao.markReported(itemId)
-            _uiState.update { it.copy(snackbarMessage = "Reported AI reply.") }
+            _uiState.update {
+                it.copy(
+                    snackbarMessage = if (sent) {
+                        "AI reply reported to proxy."
+                    } else {
+                        "AI reply flagged locally (deploy Worker to submit remotely)."
+                    }
+                )
+            }
         }
+    }
+
+    fun deleteHistoryItem(itemId: String) {
+        viewModelScope.launch {
+            historyDao.deleteById(itemId)
+            _uiState.update { it.copy(snackbarMessage = "History item deleted.") }
+        }
+    }
+
+    fun confirmClearHistory() {
+        _uiState.update { it.copy(pendingClearHistoryConfirm = false) }
+        clearHistory()
+    }
+
+    fun dismissClearHistoryConfirm() {
+        _uiState.update { it.copy(pendingClearHistoryConfirm = false) }
     }
 
     fun clearHistory() {
         viewModelScope.launch {
             historyDao.clearAll()
-            _uiState.update { it.copy(snackbarMessage = "On-device history cleared.") }
+            _uiState.update {
+                it.copy(
+                    pendingClearHistoryConfirm = false,
+                    snackbarMessage = "On-device history cleared."
+                )
+            }
         }
     }
 

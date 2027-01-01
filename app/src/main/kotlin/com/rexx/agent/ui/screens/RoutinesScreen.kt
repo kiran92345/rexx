@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
@@ -57,12 +58,14 @@ fun RoutinesScreen(
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
                     editingRoutine = null
                     showEditor = true
                 },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
@@ -205,7 +208,10 @@ private fun RoutineEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "Create routine" else "Edit routine") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; error = null },
@@ -216,7 +222,7 @@ private fun RoutineEditorDialog(
                 OutlinedTextField(
                     value = trigger,
                     onValueChange = { trigger = it; error = null },
-                    label = { Text("Trigger phrase (${defaultLanguage.nativeName})") },
+                    label = { Text("Trigger phrase (${(existing?.language ?: defaultLanguage).nativeName})") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

@@ -37,6 +37,9 @@ const ALLOWED_ACTIONS = new Set([
   'READ_NOTIFICATIONS',
   'OPEN_CAMERA',
   'TAKE_PHOTO',
+  'OPEN_HISTORY',
+  'CLEAR_HISTORY',
+  'REPEAT_LAST_COMMAND',
   'DRAFT_EMAIL',
   'IN_APP_SEARCH',
   'UNKNOWN',
@@ -78,47 +81,52 @@ export class UserRateLimiter {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const perMin = Number(url.searchParams.get('perMin') || '20');
-    const perDay = Number(url.searchParams.get('perDay') || '200');
+    const rawMin = Number(url.searchParams.get('perMin'));
+    const rawDay = Number(url.searchParams.get('perDay'));
+    const perMin = Number.isFinite(rawMin) && rawMin > 0 ? Math.floor(rawMin) : 20;
+    const perDay = Number.isFinite(rawDay) && rawDay > 0 ? Math.floor(rawDay) : 200;
     const now = Date.now();
     const minKey = `m:${Math.floor(now / 60_000)}`;
     const dayKey = `d:${Math.floor(now / 86_400_000)}`;
 
     this.state.storage.sql.exec('DELETE FROM quota WHERE expires_at < ?', now);
 
-    const checkAndInc = (key: string, limit: number, ttlMs: number): { ok: boolean; count: number } => {
+    const readCount = (key: string): number => {
       const rows = this.state.storage.sql
         .exec('SELECT count FROM quota WHERE bucket_key = ?', key)
         .toArray();
-      const current = rows.length > 0 ? Number(rows[0].count) : 0;
-      if (current >= limit) return { ok: false, count: current };
+      return rows.length > 0 ? Number(rows[0].count) : 0;
+    };
+    const incCount = (key: string, current: number, ttlMs: number): number => {
       this.state.storage.sql.exec(
         'INSERT INTO quota (bucket_key, count, expires_at) VALUES (?, ?, ?) ON CONFLICT(bucket_key) DO UPDATE SET count = count + 1',
         key,
         current + 1,
         now + ttlMs
       );
-      return { ok: true, count: current + 1 };
+      return current + 1;
     };
 
-    const minRes = checkAndInc(minKey, perMin, 120_000);
-    if (!minRes.ok) {
+    const minCur = readCount(minKey);
+    if (minCur >= perMin) {
       return Response.json(
         { allowed: false, reason: 'minute_limit', retryAfterSeconds: 60 },
         { status: 429 }
       );
     }
-    const dayRes = checkAndInc(dayKey, perDay, 172_800_000);
-    if (!dayRes.ok) {
+    const dayCur = readCount(dayKey);
+    if (dayCur >= perDay) {
       return Response.json(
         { allowed: false, reason: 'daily_limit', retryAfterSeconds: 3600 },
         { status: 429 }
       );
     }
+    const minNext = incCount(minKey, minCur, 120_000);
+    const dayNext = incCount(dayKey, dayCur, 172_800_000);
     return Response.json({
       allowed: true,
-      remainingMinute: Math.max(0, perMin - minRes.count),
-      remainingDay: Math.max(0, perDay - dayRes.count),
+      remainingMinute: Math.max(0, perMin - minNext),
+      remainingDay: Math.max(0, perDay - dayNext),
     });
   }
 }
@@ -133,7 +141,9 @@ async function verifyFirebaseToken(request: Request, projectId: string): Promise
       issuer: `https://securetoken.google.com/${projectId}`,
       audience: projectId,
     });
-    return typeof payload.sub === 'string' && payload.sub.length > 0 ? payload.sub : null;
+    if (typeof payload.sub !== 'string' || payload.sub.length === 0) return null;
+    if (payload.email_verified !== true) return null;
+    return payload.sub;
   } catch {
     return null;
   }
@@ -186,14 +196,27 @@ function normalizeLanguageTag(raw?: string): string {
 
 function safeParseJsonObject(raw?: string): Record<string, unknown> | null {
   if (!raw) return null;
-  const cleaned = raw.trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
   try {
     const parsed = JSON.parse(cleaned);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
   } catch {
     return null;
   }
 }
+
+const ALLOWED_AUDIO_MIME_TYPES = new Set([
+  'audio/wav',
+  'audio/x-wav',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/ogg',
+  'audio/webm',
+]);
 
 async function callGeminiIntent(env: Env, redactedText: string, languageTag: string): Promise<Response> {
   const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
@@ -240,8 +263,13 @@ async function callGeminiIntent(env: Env, redactedText: string, languageTag: str
   );
 }
 
-async function callGroqChatJson(env: Env, systemPrompt: string, userPrompt: string): Promise<Record<string, unknown> | null> {
-  if (!env.GROQ_API_KEY) return null;
+interface GroqJsonResult {
+  data: Record<string, unknown> | null;
+  rateLimited: boolean;
+}
+
+async function callGroqChatJsonDetailed(env: Env, systemPrompt: string, userPrompt: string): Promise<GroqJsonResult> {
+  if (!env.GROQ_API_KEY) return { data: null, rateLimited: false };
   const model = env.GROQ_MODEL || 'openai/gpt-oss-20b';
   const res = await fetchWithRetry(
     'https://api.groq.com/openai/v1/chat/completions',
@@ -264,18 +292,28 @@ async function callGroqChatJson(env: Env, systemPrompt: string, userPrompt: stri
     9000,
     1
   );
-  if (!res.ok) return null;
+  if (res.status === 429) return { data: null, rateLimited: true };
+  if (!res.ok) return { data: null, rateLimited: false };
   const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  return safeParseJsonObject(data.choices?.[0]?.message?.content);
+  return { data: safeParseJsonObject(data.choices?.[0]?.message?.content), rateLimited: false };
+}
+
+async function callGroqChatJson(env: Env, systemPrompt: string, userPrompt: string): Promise<Record<string, unknown> | null> {
+  return (await callGroqChatJsonDetailed(env, systemPrompt, userPrompt)).data;
 }
 
 async function handleTranscribe(request: Request, env: Env): Promise<Response> {
+  const contentLength = Number(request.headers.get('Content-Length') || '0');
+  if (Number.isFinite(contentLength) && contentLength > 6_500_000) {
+    return Response.json({ error: 'payload_too_large' }, { status: 413 });
+  }
   const reqBody = (await request.json().catch(() => null)) as {
     audioBase64?: string;
     mimeType?: string;
   } | null;
   const audioBase64 = (reqBody?.audioBase64 || '').trim();
-  const mimeType = (reqBody?.mimeType || 'audio/wav').trim();
+  const rawMime = (reqBody?.mimeType || 'audio/wav').trim().toLowerCase();
+  const mimeType = ALLOWED_AUDIO_MIME_TYPES.has(rawMime) ? rawMime : 'audio/wav';
   if (!audioBase64 || audioBase64.length > 6_000_000) {
     return Response.json({ error: 'invalid_audio' }, { status: 400 });
   }
@@ -416,13 +454,22 @@ async function handleIntent(request: Request, env: Env): Promise<Response> {
 
   if (env.GROQ_API_KEY) {
     try {
-      const fallback = await callGroqChatJson(
+      const groqSchemaHint =
+        ` Allowed actions: ${Array.from(ALLOWED_ACTIONS).join(', ')}. ` +
+        `JSON keys: {"action": string, "target"?: string, "query"?: string, "channel"?: "WHATSAPP"|"SMS", ` +
+        `"hour24"?: number, "minute"?: number, "durationSeconds"?: number, "enabled"?: boolean, ` +
+        `"percent"?: number, "navAction"?: "HOME"|"BACK"|"RECENTS"|"NOTIFICATIONS"|"SCROLL_DOWN"|"SCROLL_UP", ` +
+        `"panel"?: "WIFI"|"BLUETOOTH"}.`;
+      const groqRes = await callGroqChatJsonDetailed(
         env,
-        INTENT_SYSTEM_INSTRUCTION + ` Allowed actions: ${Array.from(ALLOWED_ACTIONS).join(', ')}.`,
+        INTENT_SYSTEM_INSTRUCTION + groqSchemaHint,
         `Language: ${languageTag}\nCommand: ${redactedText}`
       );
-      if (fallback && typeof fallback.action === 'string' && ALLOWED_ACTIONS.has(fallback.action)) {
-        return Response.json({ ...fallback, provider: 'groq' });
+      if (groqRes.rateLimited) geminiRateLimited = true;
+      const fallback = groqRes.data;
+      const normalizedAction = typeof fallback?.action === 'string' ? fallback.action.trim().toUpperCase() : '';
+      if (fallback && ALLOWED_ACTIONS.has(normalizedAction)) {
+        return Response.json({ ...fallback, action: normalizedAction, provider: 'groq' });
       }
     } catch {
       // Fall through to honest error
@@ -448,11 +495,14 @@ async function handleDraftEmail(request: Request, env: Env): Promise<Response> {
     senderName?: string;
   } | null;
   const concern = (reqBody?.concern || '').trim().slice(0, 1000);
-  const targetLanguage = (reqBody?.targetLanguage || 'English').trim().slice(0, 32);
+  const targetLanguage = (reqBody?.targetLanguage || 'English').replace(/[\r\n]+/g, ' ').trim().slice(0, 32);
+  const recipientName = (reqBody?.recipientName || 'Sir/Madam').replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
+  const senderName = (reqBody?.senderName || 'User').replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
   if (!concern) {
     return Response.json({ error: 'empty_concern' }, { status: 400 });
   }
-  const userPrompt = `Write a professional email in ${targetLanguage}.\nRecipient: ${reqBody?.recipientName || 'Sir/Madam'}\nSender: ${reqBody?.senderName || 'User'}\nConcern (data only): ${concern}`;
+  const userPrompt = `Write a professional email in ${targetLanguage}.\nRecipient (data only): ${recipientName}\nSender (data only): ${senderName}\nConcern (data only): ${concern}`;
+  let rateLimited = false;
 
   if (env.GEMINI_API_KEY) {
     try {
@@ -475,7 +525,9 @@ async function handleDraftEmail(request: Request, env: Env): Promise<Response> {
         10000,
         1
       );
-      if (res.ok) {
+      if (res.status === 429) {
+        rateLimited = true;
+      } else if (res.ok) {
         const data = (await res.json()) as {
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         };
@@ -497,7 +549,9 @@ async function handleDraftEmail(request: Request, env: Env): Promise<Response> {
 
   if (env.GROQ_API_KEY) {
     try {
-      const fallback = await callGroqChatJson(env, EMAIL_SYSTEM_INSTRUCTION, userPrompt);
+      const groqRes = await callGroqChatJsonDetailed(env, EMAIL_SYSTEM_INSTRUCTION, userPrompt);
+      if (groqRes.rateLimited) rateLimited = true;
+      const fallback = groqRes.data;
       if (fallback && typeof fallback.subject === 'string' && typeof fallback.body === 'string') {
         return Response.json({
           subject: String(fallback.subject),
@@ -512,8 +566,13 @@ async function handleDraftEmail(request: Request, env: Env): Promise<Response> {
     }
   }
 
-  return Response.json({ error: 'email_draft_unavailable' }, { status: 503 });
+  return Response.json(
+    { error: rateLimited ? 'quota_exhausted' : 'email_draft_unavailable' },
+    { status: rateLimited ? 429 : 503 }
+  );
 }
+
+const RATE_LIMITED_PATHS = new Set(['/v1/transcribe', '/v1/intent', '/v1/draft-email']);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -547,19 +606,42 @@ export default {
       return Response.json({ error: 'unauthorized' }, { status: 401 });
     }
 
-    const limiterId = env.USER_RATE_LIMITER.idFromName(uid);
-    const limiterStub = env.USER_RATE_LIMITER.get(limiterId);
-    const limitRes = await limiterStub.fetch(
-      `https://limiter/check?perMin=${env.RATE_LIMIT_PER_MINUTE || 20}&perDay=${env.RATE_LIMIT_PER_DAY || 200}`
-    );
-    if (limitRes.status === 429) {
-      return Response.json(
-        {
-          error: 'quota_exhausted',
-          message: 'Your per-minute or daily free-tier limit was reached. Please wait a moment.',
-        },
-        { status: 429 }
+    if (url.pathname === '/v1/report') {
+      const body = (await request.json().catch(() => ({}))) as { reason?: string; languageTag?: string };
+      console.log(
+        JSON.stringify({
+          event: 'ai_reply_reported',
+          lang: normalizeLanguageTag(body.languageTag),
+          reason: String(body.reason || 'user_flag').slice(0, 80),
+        })
       );
+      return Response.json({ accepted: true });
+    }
+
+    if (!RATE_LIMITED_PATHS.has(url.pathname)) {
+      return Response.json({ error: 'not_found' }, { status: 404 });
+    }
+
+    try {
+      const limiterId = env.USER_RATE_LIMITER.idFromName(uid);
+      const limiterStub = env.USER_RATE_LIMITER.get(limiterId);
+      const limitRes = await limiterStub.fetch(
+        `https://limiter/check?perMin=${env.RATE_LIMIT_PER_MINUTE || 20}&perDay=${env.RATE_LIMIT_PER_DAY || 200}`
+      );
+      if (limitRes.status === 429) {
+        return Response.json(
+          {
+            error: 'quota_exhausted',
+            message: 'Your per-minute or daily free-tier limit was reached. Please wait a moment.',
+          },
+          { status: 429 }
+        );
+      }
+      if (!limitRes.ok) {
+        return Response.json({ error: 'rate_limiter_unavailable' }, { status: 503 });
+      }
+    } catch {
+      return Response.json({ error: 'rate_limiter_unavailable' }, { status: 503 });
     }
 
     switch (url.pathname) {
@@ -569,17 +651,6 @@ export default {
         return handleIntent(request, env);
       case '/v1/draft-email':
         return handleDraftEmail(request, env);
-      case '/v1/report': {
-        const body = (await request.json().catch(() => ({}))) as { reason?: string; languageTag?: string };
-        console.log(
-          JSON.stringify({
-            event: 'ai_reply_reported',
-            lang: normalizeLanguageTag(body.languageTag),
-            reason: String(body.reason || 'user_flag').slice(0, 80),
-          })
-        );
-        return Response.json({ accepted: true });
-      }
       default:
         return Response.json({ error: 'not_found' }, { status: 404 });
     }

@@ -52,6 +52,7 @@ class PersonalAgentRunner @Inject constructor(
 
         val logs = mutableListOf<AgentStepLog>()
         var previousScreenHash = 0
+        var hasScrolled = false
 
         for (step in 1..MAX_STEPS) {
             if (cancelled) {
@@ -72,11 +73,10 @@ class PersonalAgentRunner @Inject constructor(
                 return AgentRunResult(false, log.actionDescription, logs.toList())
             }
 
-            // Strictly wrap screen content as untrusted data before planning.
-            val _untrustedEnvelope = PromptInjectionSanitizer.wrapUntrustedScreenData(pkg, nodes)
             val currentHash = computeScreenFingerprint(pkg, nodes)
+            val stuckOnSameScreen = step > 1 && currentHash == previousScreenHash
 
-            val planned = planNextDeterministicStep(goal, nodes, scrolledOnce = (step > 1 && currentHash == previousScreenHash))
+            val planned = planNextDeterministicStep(goal, nodes, scrolledOnce = hasScrolled || stuckOnSameScreen)
             previousScreenHash = currentHash
 
             when (planned) {
@@ -107,6 +107,7 @@ class PersonalAgentRunner @Inject constructor(
                     if (res.isFailure) return AgentRunResult(false, msg, logs.toList())
                 }
                 PlannedAction.ScrollDown -> {
+                    hasScrolled = true
                     val res = automationBridge.performNav(com.rexx.agent.core.rules.NavAction.SCROLL_DOWN)
                     val msg = res.getOrElse { it.message ?: "Couldn't scroll down." }
                     logs.add(AgentStepLog(step, pkg, msg, res.isSuccess))
@@ -134,16 +135,25 @@ class PersonalAgentRunner @Inject constructor(
         val (pkg, nodes) = snap.getOrElse {
             return abortWith(it.message ?: "Could not inspect mail app screen.")
         }
+        val looksLikeMailApp = KNOWN_MAIL_PACKAGES.any { pkg.equals(it, ignoreCase = true) } ||
+            pkg.contains("mail", ignoreCase = true) ||
+            pkg.contains("outlook", ignoreCase = true)
+        if (!looksLikeMailApp) {
+            return abortWith("Open your mail app draft first, then say \"send\" (current screen is not a mail app).")
+        }
         val sendNode = nodes.firstOrNull { n ->
-            PrivacyNodeGuard.checkNode(n) is GuardDecision.Allowed &&
-                !PromptInjectionSanitizer.isDangerousActionLabel(n.text ?: n.contentDescription) &&
+            n.isClickable &&
+                PrivacyNodeGuard.checkNode(n) is GuardDecision.Allowed &&
+                !isAnyFieldDangerous(n) &&
                 listOf(n.text, n.contentDescription).any { v ->
                     val l = v?.trim()?.lowercase().orEmpty()
-                    l == "send" || l == "send email" || l == "send message"
+                    l == "send" || l == "send email"
                 }
         } ?: return abortWith("Opened draft \"$subject\". Could not find a safe Send button — please tap Send manually.")
 
-        val label = sendNode.text ?: sendNode.contentDescription ?: "Send"
+        val label = sendNode.text?.takeIf { it.isNotBlank() }
+            ?: sendNode.contentDescription?.takeIf { it.isNotBlank() }
+            ?: return abortWith("Could not verify Send button label safely — please tap Send manually.")
         val res = automationBridge.clickNodeByLabel(label)
         val log = AgentStepLog(
             stepIndex = 1,
@@ -167,6 +177,11 @@ class PersonalAgentRunner @Inject constructor(
         cancelled = true
     }
 
+    private fun isAnyFieldDangerous(node: UiNodeSnapshot): Boolean =
+        PromptInjectionSanitizer.isDangerousActionLabel(node.text) ||
+            PromptInjectionSanitizer.isDangerousActionLabel(node.contentDescription) ||
+            PromptInjectionSanitizer.isDangerousActionLabel(node.hintText)
+
     private fun abortWith(reason: String): AgentRunResult {
         val log = AgentStepLog(1, "safety", reason, false)
         _stepLogs.value = listOf(log)
@@ -188,9 +203,8 @@ class PersonalAgentRunner @Inject constructor(
         scrolledOnce: Boolean
     ): PlannedAction {
         val g = goal.trim().lowercase()
-        val hasDangerousOnly = nodes.any {
-            PromptInjectionSanitizer.isDangerousActionLabel(it.text ?: it.contentDescription)
-        } && (g.contains("buy") || g.contains("pay") || g.contains("order"))
+        val hasDangerousOnly = nodes.any { isAnyFieldDangerous(it) } &&
+            (g.contains("buy") || g.contains("pay") || g.contains("order"))
         if (hasDangerousOnly) {
             return PlannedAction.Abort("Stopped before purchase/payment button — REXX never buys or pays.")
         }
@@ -202,7 +216,7 @@ class PersonalAgentRunner @Inject constructor(
             val match = nodes.firstOrNull { n ->
                 n.isClickable &&
                     PrivacyNodeGuard.checkNode(n) is GuardDecision.Allowed &&
-                    !PromptInjectionSanitizer.isDangerousActionLabel(n.text ?: n.contentDescription) &&
+                    !isAnyFieldDangerous(n) &&
                     tokens.any { tok ->
                         n.text?.lowercase()?.contains(tok) == true ||
                             n.contentDescription?.lowercase()?.contains(tok) == true
@@ -232,5 +246,13 @@ class PersonalAgentRunner @Inject constructor(
     companion object {
         const val MAX_STEPS = 8
         private const val STEP_DELAY_MS = 450L
+        private val KNOWN_MAIL_PACKAGES = setOf(
+            "com.google.android.gm",
+            "com.microsoft.office.outlook",
+            "com.yahoo.mobile.client.android.mail",
+            "ch.protonmail.android",
+            "com.samsung.android.email.provider",
+            "com.fsck.k9"
+        )
     }
 }

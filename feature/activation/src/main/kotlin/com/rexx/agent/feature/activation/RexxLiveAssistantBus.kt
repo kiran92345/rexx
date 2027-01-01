@@ -128,31 +128,34 @@ object LockScreenActionPolicy {
         "call", "dial", "phone", "message", "whatsapp", "sms", "text",
         "email", "mail", "gmail", "notification", "read notifications",
         "contact", "photo", "camera", "selfie", "search", "open ",
-        "settings", "brightness", "flashlight", "routine", "delete",
-        "కాల్", "మెసేజ్", "ఈమెయిల్", "నోటిఫికేషన్",
-        "कॉल", "मैसेज", "ईमेल", "नोटिफिकेशन",
-        "ಕರೆ", "ಸಂದೇಶ", "ಇಮೇಲ್",
-        "വിളിക്ക", "സന്ദേശം", "ഇമെയിൽ",
-        "அழை", "செய்தி", "மின்னஞ்சல்"
+        "settings", "brightness", "flashlight", "torch", "wifi", "wi-fi",
+        "bluetooth", "volume", "navigate", "directions", "routine", "delete",
+        "history", "last command", "otp", "pin", "mpin", "password", "passcode",
+        "bank", "balance", "upi", "pay", "transfer", "send money", "buy",
+        "కాల్", "మెసేజ్", "ఈమెయిల్", "నోటిఫికేషన్", "చరిత్ర", "హిస్టరీ", "ఓటీపీ", "పాస్",
+        "कॉल", "मैसेज", "ईमेल", "नोटिफिकेशन", "इतिहास", "हिस्ट्री", "ओटीपी", "पासवर्ड", "पैसे",
+        "ಕರೆ", "ಸಂದೇಶ", "ಇಮೇಲ್", "ಇತಿಹಾಸ", "ಒಟಿಪಿ",
+        "വിളിക്ക", "സന്ദേശം", "ഇമെയിൽ", "ചരിത്രം", "ഒടിപി",
+        "அழை", "செய்தி", "மின்னஞ்சல்", "வரலாறு", "ஓடிபி"
     )
 
-    private val safeLockScreenWordRegex = Regex(
-        """\b(time|date|weather|temperature|alarm|timer|stop|cancel|hello|hi|hey rex|who are you)\b"""
+    private val safeLockScreenExactOrPattern = Regex(
+        """^(?:hey\s+rexx?|hi|hello|stop|rex\s+stop|cancel|who\s+are\s+you|(?:what(?:'s|\s+is)\s+(?:the\s+)?)?(?:time|date|weather|temperature)(?:\s+in\s+[a-z\s]{2,25})?|(?:set\s+(?:an?\s+)?)?(?:alarm|timer)\s+.+)$"""
     )
 
-    private val safeLockScreenIndicKeywords = listOf(
-        "సమయం", "వాతావరణం", "ఆపు", "समय", "मौसम", "रुको"
+    private val safeLockScreenIndicExact = listOf(
+        "సమయం", "వాతావరణం", "ఆపు", "రెక్స్ ఆపు", "समय", "मौसम", "रुको", "रेक्स रुको"
     )
 
     fun evaluate(isKeyguardLocked: Boolean, transcript: String): LockScreenActionDecision {
         if (!isKeyguardLocked) return LockScreenActionDecision.ALLOW_ON_LOCK_SCREEN
-        val normalized = transcript.trim().lowercase()
+        val normalized = transcript.trim().lowercase().replace(Regex("[.!?।,]+$"), "").trim()
         if (normalized.isEmpty()) return LockScreenActionDecision.ALLOW_ON_LOCK_SCREEN
         if (privateKeywords.any { normalized.contains(it) }) {
             return LockScreenActionDecision.REQUIRE_UNLOCK
         }
-        if (safeLockScreenWordRegex.containsMatchIn(normalized) ||
-            safeLockScreenIndicKeywords.any { normalized.contains(it) }
+        if (safeLockScreenExactOrPattern.matches(normalized) ||
+            safeLockScreenIndicExact.any { normalized == it || normalized.endsWith(" $it") }
         ) {
             return LockScreenActionDecision.ALLOW_ON_LOCK_SCREEN
         }

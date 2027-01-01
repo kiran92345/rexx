@@ -45,10 +45,11 @@ fun SplashScreen(onFinished: () -> Unit) {
         label = "splashAlpha"
     )
 
+    val currentOnFinished by androidx.compose.runtime.rememberUpdatedState(onFinished)
     LaunchedEffect(Unit) {
         revealed = true
         delay(1200)
-        onFinished()
+        currentOnFinished()
     }
 
     RexxScreenBackground(modifier = Modifier.fillMaxSize()) {

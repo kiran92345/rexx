@@ -23,6 +23,9 @@ data class RexxExtendedColors(
     val accentListening: Color,
     val accentThinking: Color,
     val accentWarm: Color,
+    val accentSuccess: Color,
+    val surfaceGlass: Color,
+    val hairline: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val badgeSurface: Color
@@ -30,17 +33,20 @@ data class RexxExtendedColors(
 
 private val DarkExtended = RexxExtendedColors(
     isDark = true,
-    neuSurface = RexxColors.GraphiteCard,
-    neuElevated = RexxColors.CharcoalElevated,
+    neuSurface = RexxColors.ObsidianCard,
+    neuElevated = RexxColors.ObsidianElevated,
     neuShadowDark = RexxColors.DarkShadow,
     neuShadowLight = RexxColors.DarkHighlight,
-    accentPrimary = RexxColors.EmberOrange,
-    accentListening = RexxColors.CrimsonRed,
-    accentThinking = RexxColors.ElectricBlue,
-    accentWarm = RexxColors.AmberGlow,
+    accentPrimary = RexxColors.PureWhite,
+    accentListening = RexxColors.AuroraMint,
+    accentThinking = RexxColors.AuroraOrchid,
+    accentWarm = RexxColors.AuroraSky,
+    accentSuccess = RexxColors.SuccessDark,
+    surfaceGlass = RexxColors.ObsidianGlass,
+    hairline = Color(0x17FFFFFF),
     textPrimary = RexxColors.DarkInk,
     textSecondary = RexxColors.DarkInkMuted,
-    badgeSurface = Color(0xFF281812)
+    badgeSurface = Color(0xFF1A1A22)
 )
 
 private val LightExtended = RexxExtendedColors(
@@ -49,49 +55,52 @@ private val LightExtended = RexxExtendedColors(
     neuElevated = RexxColors.LightSurfaceElevated,
     neuShadowDark = RexxColors.LightShadow,
     neuShadowLight = RexxColors.LightHighlight,
-    accentPrimary = RexxColors.BurntOrange,
-    accentListening = RexxColors.DeepCrimson,
-    accentThinking = RexxColors.CobaltBlue,
-    accentWarm = Color(0xFF8C3B00),
+    accentPrimary = RexxColors.LightInk,
+    accentListening = Color(0xFF0891B2),
+    accentThinking = Color(0xFF7C3AED),
+    accentWarm = Color(0xFF2563EB),
+    accentSuccess = RexxColors.SuccessLight,
+    surfaceGlass = RexxColors.LightGlass,
+    hairline = Color(0x1409090B),
     textPrimary = RexxColors.LightInk,
     textSecondary = RexxColors.LightInkMuted,
-    badgeSurface = RexxColors.WarmPeach
+    badgeSurface = RexxColors.LightSurfaceElevated
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = RexxColors.EmberOrange,
-    onPrimary = Color.Black,
-    primaryContainer = Color(0xFF3A1A0A),
-    onPrimaryContainer = RexxColors.WarmPeach,
-    secondary = RexxColors.ElectricBlue,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF0C2340),
-    onSecondaryContainer = RexxColors.SkyElectric,
-    tertiary = RexxColors.AmberGlow,
-    onTertiary = RexxColors.ObsidianBlack,
-    background = RexxColors.ObsidianBlack,
+    primary = RexxColors.PureWhite,
+    onPrimary = RexxColors.PureBlack,
+    primaryContainer = Color(0xFF1E2028),
+    onPrimaryContainer = RexxColors.PureWhite,
+    secondary = RexxColors.AuroraCyan,
+    onSecondary = Color(0xFF041720),
+    secondaryContainer = Color(0xFF10222C),
+    onSecondaryContainer = Color(0xFFD5F4FF),
+    tertiary = RexxColors.AuroraOrchid,
+    onTertiary = Color(0xFF180A2B),
+    background = RexxColors.ObsidianBg,
     onBackground = RexxColors.DarkInk,
-    surface = RexxColors.CarbonSurface,
+    surface = RexxColors.ObsidianSurface,
     onSurface = RexxColors.DarkInk,
-    surfaceVariant = RexxColors.GraphiteCard,
+    surfaceVariant = RexxColors.ObsidianCard,
     onSurfaceVariant = RexxColors.DarkInkMuted,
     outline = RexxColors.DarkOutline,
     outlineVariant = RexxColors.DarkOutlineSubtle,
     error = RexxColors.ErrorDark,
-    onError = Color.White
+    onError = Color(0xFF26060C)
 )
 
 private val LightScheme = lightColorScheme(
-    primary = RexxColors.BurntOrange,
-    onPrimary = Color.White,
-    primaryContainer = RexxColors.WarmPeach,
-    onPrimaryContainer = Color(0xFF3B1500),
-    secondary = RexxColors.CobaltBlue,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDCEEFF),
-    onSecondaryContainer = Color(0xFF002D5C),
-    tertiary = RexxColors.EmberBright,
-    onTertiary = Color.Black,
+    primary = RexxColors.LightInk,
+    onPrimary = RexxColors.PureWhite,
+    primaryContainer = Color(0xFFEBECEF),
+    onPrimaryContainer = RexxColors.LightInk,
+    secondary = Color(0xFF0891B2),
+    onSecondary = RexxColors.PureWhite,
+    secondaryContainer = Color(0xFFE0F7FB),
+    onSecondaryContainer = Color(0xFF06323D),
+    tertiary = Color(0xFF7C3AED),
+    onTertiary = RexxColors.PureWhite,
     background = RexxColors.LightBackground,
     onBackground = RexxColors.LightInk,
     surface = RexxColors.LightCard,
@@ -101,7 +110,7 @@ private val LightScheme = lightColorScheme(
     outline = RexxColors.LightOutline,
     outlineVariant = RexxColors.LightOutlineSubtle,
     error = RexxColors.ErrorLight,
-    onError = Color.White
+    onError = RexxColors.PureWhite
 )
 
 @Immutable

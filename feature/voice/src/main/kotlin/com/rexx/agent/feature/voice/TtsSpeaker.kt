@@ -22,9 +22,27 @@ class TtsSpeaker @Inject constructor(
 
     private var tts: TextToSpeech? = null
     @Volatile private var ready = false
+    @Volatile private var activeUtteranceId: String? = null
+    @Volatile private var activeOnDone: (() -> Unit)? = null
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     init {
         tts = TextToSpeech(context, this)
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+            override fun onDone(utteranceId: String?) = completeUtterance(utteranceId)
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) = completeUtterance(utteranceId)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = completeUtterance(utteranceId)
+        })
+    }
+
+    private fun completeUtterance(utteranceId: String?) {
+        if (utteranceId == null || utteranceId != activeUtteranceId) return
+        val cb = activeOnDone
+        activeUtteranceId = null
+        activeOnDone = null
+        if (cb != null) mainHandler.post(cb)
     }
 
     override fun onInit(status: Int) {
@@ -39,39 +57,47 @@ class TtsSpeaker @Inject constructor(
         onDone: (() -> Unit)? = null
     ) {
         val engine = tts ?: run {
-            onDone?.invoke()
+            onDone?.let { mainHandler.post(it) }
             return
         }
         if (!ready || text.isBlank()) {
-            onDone?.invoke()
+            onDone?.let { mainHandler.post(it) }
             return
         }
 
         val targetLocale = Locale.forLanguageTag(language.tag)
-        val bestVoice = pickBestNaturalVoice(engine.voices, targetLocale)
-        if (bestVoice != null) {
-            engine.voice = bestVoice
-        } else {
-            val avail = engine.isLanguageAvailable(targetLocale)
-            engine.language = if (avail >= TextToSpeech.LANG_AVAILABLE) {
-                targetLocale
+        runCatching {
+            val bestVoice = pickBestNaturalVoice(engine.voices, targetLocale)
+            if (bestVoice != null) {
+                engine.voice = bestVoice
             } else {
-                Locale.forLanguageTag("en-IN")
+                val avail = engine.isLanguageAvailable(targetLocale)
+                engine.language = if (avail >= TextToSpeech.LANG_AVAILABLE) {
+                    targetLocale
+                } else {
+                    Locale.forLanguageTag("en-IN")
+                }
             }
         }
 
-        engine.setSpeechRate(rate.coerceIn(0.6f, 1.8f))
-        engine.setPitch(pitch.coerceIn(0.7f, 1.5f))
-        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) = Unit
-            override fun onDone(utteranceId: String?) { onDone?.invoke() }
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) { onDone?.invoke() }
-        })
-        engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
+        val utteranceId = UUID.randomUUID().toString()
+        activeUtteranceId = utteranceId
+        activeOnDone = onDone
+        runCatching {
+            engine.setSpeechRate(rate.coerceIn(0.6f, 1.8f))
+            engine.setPitch(pitch.coerceIn(0.7f, 1.5f))
+        }
+        val result = runCatching {
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        }.getOrDefault(TextToSpeech.ERROR)
+        if (result == TextToSpeech.ERROR) {
+            completeUtterance(utteranceId)
+        }
     }
 
     fun stop() {
+        activeUtteranceId = null
+        activeOnDone = null
         try {
             tts?.stop()
         } catch (_: Exception) {

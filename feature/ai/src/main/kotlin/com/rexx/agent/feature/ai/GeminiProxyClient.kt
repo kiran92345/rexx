@@ -6,6 +6,7 @@ import com.rexx.agent.core.model.AppLanguage
 import com.rexx.agent.core.model.Routine
 import com.rexx.agent.core.privacy.PiiRedactor
 import com.rexx.agent.core.rules.RexxCommand
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -139,15 +140,18 @@ class GeminiProxyClient @Inject constructor(
         maxRetries: Int = 1
     ): Pair<Int, String> {
         var lastEx: Exception? = null
+        var currentToken = token
+        var refreshedToken = false
         for (attempt in 0..maxRetries) {
+            var conn: HttpURLConnection? = null
             try {
-                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = connectTimeoutMs
                     readTimeout = readTimeoutMs
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Authorization", "Bearer $currentToken")
                 }
                 conn.outputStream.bufferedWriter().use { it.write(payload) }
                 val code = conn.responseCode
@@ -157,18 +161,27 @@ class GeminiProxyClient @Inject constructor(
                 } catch (_: Exception) {
                     ""
                 }
-                conn.disconnect()
+                if (code == 401 && !refreshedToken) {
+                    refreshedToken = true
+                    val fresh = (authRepository.getIdToken(true) as? AuthOutcome.Success)?.value
+                    if (!fresh.isNullOrBlank()) {
+                        currentToken = fresh
+                        continue
+                    }
+                }
                 if (code in setOf(502, 503, 504) && attempt < maxRetries) {
                     delay(250L * (attempt + 1))
                     continue
                 }
                 return code to body
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: IOException) {
                 lastEx = e
-                if (attempt < maxRetries) {
-                    delay(250L * (attempt + 1))
-                    continue
-                }
+                // Only retry on explicit transient gateway codes above; avoid double-charging timed-out POSTs.
+                break
+            } finally {
+                conn?.disconnect()
             }
         }
         throw lastEx ?: IOException("Network request failed")
@@ -182,19 +195,23 @@ class GeminiProxyClient @Inject constructor(
                 summary = "Gateway URL not configured (set REXX_WORKER_BASE_URL)"
             )
         }
+        var conn: HttpURLConnection? = null
         return@withContext try {
-            val conn = (URL("$base/health").openConnection() as HttpURLConnection).apply {
+            conn = (URL("$base/health").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 6000
                 readTimeout = 6000
             }
             val code = conn.responseCode
             val body = if (code in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else ""
-            conn.disconnect()
             if (code in 200..299) GatewayResponseParsers.parseHealthJson(body)
             else BackendHealthStatus(false, summary = "Gateway returned HTTP $code")
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             BackendHealthStatus(false, summary = "Cannot reach gateway (check internet connection)")
+        } finally {
+            conn?.disconnect()
         }
     }
 
@@ -206,6 +223,9 @@ class GeminiProxyClient @Inject constructor(
         val base = workerBaseUrl.trim().trimEnd('/')
         if (base.isEmpty()) {
             return@withContext Result.failure(IllegalStateException("Cloud STT gateway is not deployed yet."))
+        }
+        if (audioBytes.isEmpty() || audioBytes.size > 4_500_000) {
+            return@withContext Result.failure(IllegalArgumentException("Audio clip is empty or too large."))
         }
         val token = (authRepository.getIdToken(false) as? AuthOutcome.Success)?.value
             ?: return@withContext Result.failure(IllegalStateException("Sign in to use cloud transcription."))
@@ -228,9 +248,11 @@ class GeminiProxyClient @Inject constructor(
                 200 -> GatewayResponseParsers.parseTranscribeJson(body)?.let { Result.success(it) }
                     ?: Result.failure(IllegalStateException("Could not parse transcription response."))
                 429 -> Result.failure(IllegalStateException("Free-tier transcription quota reached. Please wait a moment."))
-                401 -> Result.failure(IllegalStateException("Session expired. Please sign in again."))
+                401 -> Result.failure(IllegalStateException("Session expired or email not verified. Please sign in again."))
                 else -> Result.failure(IllegalStateException("Cloud transcription temporarily unavailable."))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             Result.failure(IOException("No internet connection for transcription."))
         }
@@ -249,12 +271,14 @@ class GeminiProxyClient @Inject constructor(
         }
         val token = (authRepository.getIdToken(false) as? AuthOutcome.Success)?.value
             ?: return@withContext Result.failure(IllegalStateException("Sign in to draft emails with AI."))
+        val safeRecipient = PiiRedactor.redactForAi(recipientName).replace(Regex("[\\r\\n]+"), " ").take(80)
+        val safeSender = PiiRedactor.redactForAi(senderName).replace(Regex("[\\r\\n]+"), " ").take(80)
         val payload = json.encodeToString(
             buildJsonObject {
                 put("concern", PiiRedactor.redactForAi(concern))
                 put("targetLanguage", targetLanguage)
-                if (recipientName.isNotBlank()) put("recipientName", recipientName)
-                if (senderName.isNotBlank()) put("senderName", senderName)
+                if (safeRecipient.isNotBlank()) put("recipientName", safeRecipient)
+                if (safeSender.isNotBlank()) put("senderName", safeSender)
             }
         )
         return@withContext try {
@@ -265,6 +289,8 @@ class GeminiProxyClient @Inject constructor(
                 429 -> Result.failure(IllegalStateException("Free-tier AI quota exhausted. Try again shortly."))
                 else -> Result.failure(IllegalStateException("Could not draft email right now."))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             Result.failure(IOException("No internet connection."))
         }
@@ -309,9 +335,11 @@ class GeminiProxyClient @Inject constructor(
                 429 -> AiProxyResult.QuotaExhausted(
                     "Free-tier AI quota reached. Local commands continue working normally."
                 )
-                401 -> AiProxyResult.Unavailable("Please sign in again to use AI fallback.")
+                401 -> AiProxyResult.Unavailable("Please sign in and verify your email to use AI fallback.")
                 else -> AiProxyResult.Unavailable("AI providers are temporarily unavailable.")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             AiProxyResult.Unavailable("No internet connection.")
         }
@@ -334,6 +362,8 @@ class GeminiProxyClient @Inject constructor(
         return@withContext try {
             val (code, _) = executePostWithRetry("$base/v1/report", token, payload, 6000, 6000, maxRetries = 0)
             code in 200..299
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             false
         }

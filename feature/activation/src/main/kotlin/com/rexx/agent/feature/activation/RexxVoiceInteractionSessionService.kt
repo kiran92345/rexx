@@ -129,8 +129,7 @@ class RexxVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
             }
             setPadding((18 * density).toInt(), (8 * density).toInt(), (18 * density).toInt(), (8 * density).toInt())
             setOnClickListener {
-                RexxLiveAssistantBus.emitAction(AssistantOverlayAction.RequestUnlock)
-                launchAppVoiceCapture(requestUnlock = true)
+                launchAppVoiceCapture(requestUnlock = true, startVoice = false, launchedLocked = true)
                 hide()
             }
         }
@@ -199,15 +198,16 @@ class RexxVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
         }
 
         // Start listening through MainActivity only when unlocked or safe-launched over keyguard.
-        launchAppVoiceCapture(requestUnlock = false)
+        launchAppVoiceCapture(requestUnlock = false, startVoice = true, launchedLocked = locked)
     }
 
     override fun onHide() {
         collectJob?.cancel()
         collectJob = null
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         RexxLiveAssistantBus.updateState(
             assistantState = RexxLiveAssistantBus.snapshot.value.assistantState,
-            isLockedScreen = false
+            isLockedScreen = km.isKeyguardLocked
         )
         super.onHide()
     }
@@ -219,11 +219,15 @@ class RexxVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
         super.onDestroy()
     }
 
-    private fun launchAppVoiceCapture(requestUnlock: Boolean) {
+    private fun launchAppVoiceCapture(
+        requestUnlock: Boolean,
+        startVoice: Boolean = true,
+        launchedLocked: Boolean = isFromKeyguard
+    ) {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            putExtra(WakeWordForegroundService.EXTRA_START_VOICE_IMMEDIATELY, true)
-            putExtra(RexxVoiceInteractionService.EXTRA_LAUNCHED_FROM_KEYGUARD, isFromKeyguard)
+            putExtra(WakeWordForegroundService.EXTRA_START_VOICE_IMMEDIATELY, startVoice)
+            putExtra(RexxVoiceInteractionService.EXTRA_LAUNCHED_FROM_KEYGUARD, launchedLocked)
             putExtra(RexxVoiceInteractionService.EXTRA_REQUEST_UNLOCK, requestUnlock)
         }
         if (launch != null) {

@@ -23,7 +23,8 @@ object CrashPiiSanitizer {
     )
 
     private val emailRegex = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
-    private val phoneRegex = Regex("\\+?\\d[\\d\\s-]{7,}\\d")
+    private val phoneRegex = Regex("(?<!\\w)\\+?\\d[\\d\\s()-]{7,}\\d(?!\\w)")
+    private val bearerRegex = Regex("(?i)Bearer\\s+[A-Za-z0-9._-]+")
 
     fun sanitizeKeyValues(raw: Map<String, String>): Map<String, String> =
         raw.entries
@@ -32,6 +33,7 @@ object CrashPiiSanitizer {
 
     fun sanitizeValue(value: String): String {
         val redacted = value
+            .replace(bearerRegex, "Bearer [REDACTED]")
             .replace(emailRegex, "[EMAIL]")
             .replace(phoneRegex, "[PHONE]")
             .replace(Regex("[\\r\\n]+"), " ")

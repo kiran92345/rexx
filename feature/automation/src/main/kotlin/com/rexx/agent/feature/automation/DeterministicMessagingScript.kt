@@ -52,13 +52,18 @@ object DeterministicMessagingScript {
                         node.contentDescription.equals("Send", ignoreCase = true)
                     )
             }
-            MessageChannel.SMS -> nodes.filter { node ->
-                node.isClickable && (
-                    node.viewIdResourceName == "com.google.android.apps.messaging:id/send_message_button_icon" ||
-                        node.viewIdResourceName == "com.google.android.apps.messaging:id/send_message_button_container" ||
-                        node.contentDescription.equals("Send SMS", ignoreCase = true) ||
-                        node.contentDescription.equals("Send", ignoreCase = true)
-                    )
+            MessageChannel.SMS -> {
+                val clickable = nodes.filter { it.isClickable }
+                clickable.filter { it.viewIdResourceName == "com.google.android.apps.messaging:id/send_message_button_container" }
+                    .ifEmpty {
+                        clickable.filter { it.viewIdResourceName == "com.google.android.apps.messaging:id/send_message_button_icon" }
+                    }
+                    .ifEmpty {
+                        clickable.filter {
+                            it.contentDescription.equals("Send SMS", ignoreCase = true) ||
+                                it.contentDescription.equals("Send", ignoreCase = true)
+                        }
+                    }
             }
         }
 

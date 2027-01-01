@@ -79,8 +79,15 @@ class Phase2AccountDeletionTest {
     private class FakeHistoryDao : HistoryDao {
         val items = MutableStateFlow<List<HistoryEntity>>(emptyList())
         override fun observeAll(): Flow<List<HistoryEntity>> = items
-        override suspend fun upsert(entity: HistoryEntity) { items.value = items.value + entity }
-        override suspend fun markReported(id: String) {}
+        override suspend fun upsert(entity: HistoryEntity) {
+            items.value = items.value.filterNot { it.id == entity.id } + entity
+        }
+        override suspend fun markReported(id: String) {
+            items.value = items.value.map { if (it.id == id) it.copy(aiReported = true) else it }
+        }
+        override suspend fun deleteById(id: String) {
+            items.value = items.value.filterNot { it.id == id }
+        }
         override suspend fun clearAll() { items.value = emptyList() }
     }
 

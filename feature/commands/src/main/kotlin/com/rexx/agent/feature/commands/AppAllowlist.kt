@@ -49,8 +49,13 @@ object AppAllowlist {
     fun resolvePackage(query: String): KnownApp? {
         val lower = query.trim().lowercase()
         if (lower.isEmpty() || PrivacyBlocklist.isAppQueryBlocked(lower)) return null
-        return apps.firstOrNull { app ->
-            app.aliases.any { alias -> lower == alias || lower.contains(alias) }
-        }
+        // 1. Exact alias match wins (e.g., "youtube music" over "youtube").
+        apps.firstOrNull { app -> app.aliases.any { it == lower } }?.let { return it }
+        // 2. Longest word-boundary alias match wins (avoids "ola" in "chocolate" or "yt" in "python").
+        val candidates = apps.flatMap { app -> app.aliases.map { alias -> alias to app } }
+            .sortedByDescending { it.first.length }
+        return candidates.firstOrNull { (alias, _) ->
+            Regex("(?<![\\p{L}\\p{N}])${Regex.escape(alias)}(?![\\p{L}\\p{N}])").containsMatchIn(lower)
+        }?.second
     }
 }

@@ -31,10 +31,11 @@ class CrashPiiSanitizerTest {
 
     @Test
     fun redactsEmailsPhonesAndTruncatesLongMessages() {
-        val message = "Failed for user.name@gmail.com calling +91 98765 43210 " + "x".repeat(120)
+        val message = "Failed for user.name@gmail.com calling +1 (415) 555-0199 Bearer eyJhbGciOiJIUzI1NiJ9.abc " + "x".repeat(120)
         val clean = CrashPiiSanitizer.sanitizeMessage(message)
         assertFalse(clean.contains("user.name@gmail.com"))
-        assertFalse(clean.contains("98765 43210"))
+        assertFalse(clean.contains("555-0199"))
+        assertFalse(clean.contains("eyJhbGciOiJIUzI1NiJ9"))
         assertTrue(clean.contains("[EMAIL]"))
         assertTrue(clean.contains("[PHONE]"))
         assertTrue(clean.length <= 64)
@@ -59,7 +60,8 @@ class CrashPiiSanitizerTest {
             language = AppLanguage.TELUGU,
             source = CommandSource.RULE_ENGINE,
             timestampLabel = "10:00 AM",
-            succeeded = true
+            succeeded = true,
+            timestampEpochMs = 1234L
         )
         assertEquals(history, history.toEntity(1234L).toModel())
     }

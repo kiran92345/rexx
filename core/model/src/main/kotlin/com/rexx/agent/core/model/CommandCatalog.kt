@@ -30,16 +30,16 @@ object CommandCatalog {
         CommandExample(
             id = "system_nav",
             category = CommandCategory.NAVIGATION,
-            title = "Home, Back, Recents & Scroll",
+            title = "Go home",
             usesIntentOnly = false,
             note = "Requires optional Accessibility access",
             phrases = mapOf(
-                AppLanguage.ENGLISH to "Go home / Scroll down",
-                AppLanguage.TELUGU to "హోమ్‌కి వెళ్లు / క్రిందికి స్క్రోల్ చేయి",
-                AppLanguage.HINDI to "होम जाओ / नीचे स्क्रॉल करो",
-                AppLanguage.KANNADA to "ಹೋಮ್‌ಗೆ ಹೋಗಿ / ಕೆಳಗೆ ಸ್ಕ್ರೋಲ್ ಮಾಡಿ",
-                AppLanguage.MALAYALAM to "ഹോമിലേക്ക് പോകൂ / താഴേക്ക് സ്ക്രോൾ ചെയ്യൂ",
-                AppLanguage.TAMIL to "முகப்புக்குச் செல் / கீழே உருட்டு"
+                AppLanguage.ENGLISH to "Go home",
+                AppLanguage.TELUGU to "హోమ్‌కి వెళ్లు",
+                AppLanguage.HINDI to "होम जाओ",
+                AppLanguage.KANNADA to "ಹೋಮ್‌ಗೆ ಹೋಗಿ",
+                AppLanguage.MALAYALAM to "ഹോമിലേക്ക് പോകൂ",
+                AppLanguage.TAMIL to "முகப்புக்குச் செல்"
             )
         ),
         CommandExample(
@@ -173,6 +173,21 @@ object CommandCatalog {
                 AppLanguage.KANNADA to "ಫೋಟೋ ತೆಗೆಯಿರಿ",
                 AppLanguage.MALAYALAM to "ഫോട്ടോ എടുക്കൂ",
                 AppLanguage.TAMIL to "புகைப்படம் எடு"
+            )
+        ),
+        CommandExample(
+            id = "history",
+            category = CommandCategory.INFO,
+            title = "Open, repeat or clear history",
+            usesIntentOnly = true,
+            note = "On-device history only • Clearing asks for confirmation",
+            phrases = mapOf(
+                AppLanguage.ENGLISH to "Show my history",
+                AppLanguage.TELUGU to "చరిత్ర చూపించు",
+                AppLanguage.HINDI to "इतिहास दिखाओ",
+                AppLanguage.KANNADA to "ಇತಿಹಾಸ ತೋರಿಸಿ",
+                AppLanguage.MALAYALAM to "ചരിത്രം കാണിക്കൂ",
+                AppLanguage.TAMIL to "வரலாறு காட்டு"
             )
         ),
         CommandExample(

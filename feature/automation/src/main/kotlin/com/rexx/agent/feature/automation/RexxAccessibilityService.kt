@@ -28,6 +28,11 @@ class RexxAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        if (instance === this) instance = null
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
         if (instance === this) instance = null
         super.onDestroy()
@@ -98,6 +103,10 @@ class RexxAccessibilityService : AccessibilityService() {
      * [PrivacyNodeGuard] and [PromptInjectionSanitizer.isDangerousActionLabel].
      */
     fun clickNodeByLabel(labelOrDesc: String): Result<String> {
+        val needle = labelOrDesc.trim().lowercase()
+        if (needle.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Target label cannot be empty."))
+        }
         if (PromptInjectionSanitizer.isDangerousActionLabel(labelOrDesc)) {
             return Result.failure(SecurityException("Blocked: REXX never clicks payment, buy, or purchase buttons."))
         }
@@ -111,17 +120,20 @@ class RexxAccessibilityService : AccessibilityService() {
         val nodesById = mutableMapOf<String, AccessibilityNodeInfo>()
         val snapshots = mutableListOf<UiNodeSnapshot>()
         collectSnapshots(root, fgPkg, nodesById, snapshots, depth = 0)
-        val needle = labelOrDesc.trim().lowercase()
         val match = snapshots.firstOrNull { snap ->
-            PrivacyNodeGuard.checkNode(snap) is GuardDecision.Allowed &&
-                !PromptInjectionSanitizer.isDangerousActionLabel(snap.text ?: snap.contentDescription) &&
+            snap.isClickable &&
+                PrivacyNodeGuard.checkNode(snap) is GuardDecision.Allowed &&
+                !PromptInjectionSanitizer.isDangerousActionLabel(snap.text) &&
+                !PromptInjectionSanitizer.isDangerousActionLabel(snap.contentDescription) &&
+                !PromptInjectionSanitizer.isDangerousActionLabel(snap.hintText) &&
                 (snap.text?.lowercase()?.contains(needle) == true ||
                     snap.contentDescription?.lowercase()?.contains(needle) == true)
         } ?: return Result.failure(IllegalStateException("Couldn't find \"$labelOrDesc\" on screen."))
         val target = nodesById[match.id]
             ?: return Result.failure(IllegalStateException("Target node is no longer available."))
         val ok = target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        return if (ok) Result.success("Tapped \"${match.text ?: match.contentDescription ?: labelOrDesc}\".")
+        val label = match.text?.takeIf { it.isNotBlank() } ?: match.contentDescription?.takeIf { it.isNotBlank() } ?: labelOrDesc
+        return if (ok) Result.success("Tapped \"$label\".")
         else Result.failure(IllegalStateException("Screen declined the tap action."))
     }
 
@@ -141,7 +153,8 @@ class RexxAccessibilityService : AccessibilityService() {
         collectSnapshots(root, fgPkg, nodesById, snapshots, depth = 0)
         val needle = hintOrDesc.trim().lowercase()
         val match = snapshots.firstOrNull { snap ->
-            PrivacyNodeGuard.checkNode(snap) is GuardDecision.Allowed &&
+            snap.isEditable &&
+                PrivacyNodeGuard.checkNode(snap) is GuardDecision.Allowed &&
                 (snap.hintText?.lowercase()?.contains(needle) == true ||
                     snap.contentDescription?.lowercase()?.contains(needle) == true ||
                     snap.text?.lowercase()?.contains(needle) == true)
@@ -188,21 +201,27 @@ class RexxAccessibilityService : AccessibilityService() {
         if (node == null || depth > 14) return null
         if (node.isScrollable) return node
         for (i in 0 until node.childCount) {
-            val found = findFirstScrollable(node.getChild(i), depth + 1)
+            val child = node.getChild(i)
+            val found = findFirstScrollable(child, depth + 1)
             if (found != null) return found
+            if (child != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                @Suppress("DEPRECATION")
+                child.recycle()
+            }
         }
         return null
     }
 
     private fun collectSnapshots(
         node: AccessibilityNodeInfo?,
-        pkg: String,
+        fallbackPkg: String,
         nodesById: MutableMap<String, AccessibilityNodeInfo>,
         out: MutableList<UiNodeSnapshot>,
         depth: Int
     ) {
         if (node == null || depth > 16 || out.size >= 160) return
         val id = "n_${out.size}"
+        val nodePkg = node.packageName?.toString()?.takeIf { it.isNotBlank() } ?: fallbackPkg
         val isSensitive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
             node.isAccessibilityDataSensitive
         val hint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) node.hintText?.toString() else null
@@ -214,7 +233,7 @@ class RexxAccessibilityService : AccessibilityService() {
         out.add(
             UiNodeSnapshot(
                 id = id,
-                packageName = pkg,
+                packageName = nodePkg,
                 viewIdResourceName = node.viewIdResourceName,
                 text = safeText,
                 contentDescription = node.contentDescription?.toString(),
@@ -222,11 +241,12 @@ class RexxAccessibilityService : AccessibilityService() {
                 isPassword = node.isPassword,
                 isAccessibilityDataSensitive = isSensitive,
                 isClickable = node.isClickable,
-                isScrollable = node.isScrollable
+                isScrollable = node.isScrollable,
+                isEditable = node.isEditable
             )
         )
         for (i in 0 until node.childCount) {
-            collectSnapshots(node.getChild(i), pkg, nodesById, out, depth + 1)
+            collectSnapshots(node.getChild(i), nodePkg, nodesById, out, depth + 1)
         }
     }
 

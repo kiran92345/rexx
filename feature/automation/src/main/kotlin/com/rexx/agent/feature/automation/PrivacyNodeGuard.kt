@@ -16,7 +16,8 @@ data class UiNodeSnapshot(
     val isPassword: Boolean = false,
     val isAccessibilityDataSensitive: Boolean = false,
     val isClickable: Boolean = false,
-    val isScrollable: Boolean = false
+    val isScrollable: Boolean = false,
+    val isEditable: Boolean = false
 )
 
 sealed interface GuardDecision {

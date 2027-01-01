@@ -68,9 +68,16 @@ fun CommandLibraryScreen(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            placeholder = { Text("Search commands or phrases…") },
+            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = ext.textSecondary) },
+            placeholder = { Text("Search commands or phrases…", color = ext.textSecondary) },
             singleLine = true,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.28f),
+                unfocusedBorderColor = ext.hairline,
+                focusedContainerColor = ext.surfaceGlass,
+                unfocusedContainerColor = ext.surfaceGlass
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)

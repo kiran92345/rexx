@@ -151,15 +151,18 @@ class FloatingButtonService : Service() {
     }
 
     private fun onOrbTapped() {
-        // Emit action for in-process listener (same behavior as tapping in-app orb).
-        RexxLiveAssistantBus.emitAction(AssistantOverlayAction.ToggleListening)
-        // Also bring REXX forward if the app is currently backgrounded.
-        val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            putExtra(WakeWordForegroundService.EXTRA_START_VOICE_IMMEDIATELY, true)
-        }
-        if (launch != null) {
-            runCatching { startActivity(launch) }
+        val wasListening = RexxLiveAssistantBus.snapshot.value.assistantState == com.rexx.agent.core.model.AssistantState.LISTENING
+        RexxLiveAssistantBus.emitAction(
+            if (wasListening) AssistantOverlayAction.StopAll else AssistantOverlayAction.ToggleListening
+        )
+        if (!wasListening) {
+            val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(WakeWordForegroundService.EXTRA_START_VOICE_IMMEDIATELY, true)
+            }
+            if (launch != null) {
+                runCatching { startActivity(launch) }
+            }
         }
     }
 

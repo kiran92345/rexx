@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -24,16 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.rexx.agent.feature.commands.CameraCaptureScreen
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -48,7 +40,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -61,8 +52,12 @@ import com.rexx.agent.core.designsystem.theme.RexxThemeDefaults
 import com.rexx.agent.core.i18n.R as I18nR
 import com.rexx.agent.ui.RexxAppViewModel
 import com.rexx.agent.ui.RexxUiState
+import com.rexx.agent.ui.components.ConfirmDeleteDialog
+import com.rexx.agent.ui.components.CreativeTabItem
 import com.rexx.agent.ui.components.NoInternetBanner
 import com.rexx.agent.ui.components.ProminentDisclosureDialog
+import com.rexx.agent.ui.components.RexxCreativeBottomBar
+import com.rexx.agent.ui.components.RexxNavTabKind
 import com.rexx.agent.ui.components.RexxScreenBackground
 import com.rexx.agent.ui.screens.CommandLibraryScreen
 import com.rexx.agent.ui.screens.EmailVerificationScreen
@@ -82,16 +77,24 @@ import com.rexx.agent.ui.screens.SplashScreen
 private data class TopLevelTab(
     val route: RexxRoute,
     val labelRes: Int,
-    val icon: ImageVector
+    val kind: RexxNavTabKind
 )
 
 private val topLevelTabs = listOf(
-    TopLevelTab(RexxRoute.Home, I18nR.string.nav_home, Icons.Rounded.Home),
-    TopLevelTab(RexxRoute.CommandLibrary, I18nR.string.nav_library, Icons.AutoMirrored.Rounded.MenuBook),
-    TopLevelTab(RexxRoute.Routines, I18nR.string.nav_routines, Icons.Rounded.AutoAwesome),
-    TopLevelTab(RexxRoute.History, I18nR.string.nav_history, Icons.Rounded.History),
-    TopLevelTab(RexxRoute.Settings, I18nR.string.nav_settings, Icons.Rounded.Settings)
+    TopLevelTab(RexxRoute.Home, I18nR.string.nav_home, RexxNavTabKind.HOME),
+    TopLevelTab(RexxRoute.CommandLibrary, I18nR.string.nav_library, RexxNavTabKind.COMMANDS),
+    TopLevelTab(RexxRoute.Routines, I18nR.string.nav_routines, RexxNavTabKind.ROUTINES),
+    TopLevelTab(RexxRoute.History, I18nR.string.nav_history, RexxNavTabKind.HISTORY),
+    TopLevelTab(RexxRoute.Settings, I18nR.string.nav_settings, RexxNavTabKind.SETTINGS)
 )
+
+private val creativeTabItems = topLevelTabs.map { tab ->
+    CreativeTabItem(
+        id = tab.route::class.simpleName ?: tab.labelRes.toString(),
+        labelRes = tab.labelRes,
+        kind = tab.kind
+    )
+}
 
 @Composable
 fun RexxNavHost(
@@ -134,6 +137,12 @@ fun RexxNavHost(
         }
     }
 
+    val assistantRoleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        viewModel.refreshAssistantRoleStatus()
+    }
+
     LaunchedEffect(state.pendingPermissionRequest) {
         val perm = state.pendingPermissionRequest ?: return@LaunchedEffect
         viewModel.consumePendingPermissionRequest()
@@ -149,6 +158,18 @@ fun RexxNavHost(
             navController.navigate(RexxRoute.CameraCapture)
         } else {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    LaunchedEffect(state.openHistoryEvent) {
+        if (!state.openHistoryEvent) return@LaunchedEffect
+        viewModel.consumeHistoryEvent()
+        navController.navigate(RexxRoute.History) {
+            popUpTo<RexxRoute.Home> {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
         }
     }
 
@@ -189,37 +210,31 @@ fun RexxNavHost(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (showBottomBar) {
-                    NavigationBar(
-                        containerColor = RexxThemeDefaults.colors.neuSurface
-                    ) {
-                        topLevelTabs.forEach { tab ->
-                            val selected = currentDest?.hasRoute(tab.route::class) == true
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
-                                label = {
-                                    Text(
-                                        text = stringResource(tab.labelRes),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                    val selectedIndex = topLevelTabs.indexOfFirst { tab ->
+                        currentDest?.hasRoute(tab.route::class) == true
+                    }.coerceAtLeast(0)
+                    RexxCreativeBottomBar(
+                        items = creativeTabItems,
+                        selectedIndex = selectedIndex,
+                        onSelect = { index ->
+                            val tab = topLevelTabs[index]
+                            navController.navigate(tab.route) {
+                                popUpTo<RexxRoute.Home> {
+                                    saveState = true
                                 }
-                            )
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
-                    }
+                    )
                 }
             }
         ) { innerPadding ->
-            Column(modifier = Modifier.padding(innerPadding)) {
+            Column(
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+            ) {
                 if (!state.isOnline) {
                     NoInternetBanner()
                 }
@@ -391,6 +406,13 @@ fun RexxNavHost(
                             onOpenEmailDraft = viewModel::openPendingEmailInMailApp,
                             onSendEmailDraft = viewModel::confirmSendPendingEmail,
                             onDismissEmailDraft = viewModel::dismissPendingEmailDraft,
+                            onOpenCommands = {
+                                navController.navigate(RexxRoute.CommandLibrary) {
+                                    popUpTo<RexxRoute.Home> { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
                             onOpenPermissions = { navController.navigate(RexxRoute.PermissionsWizard) }
                         )
                     }
@@ -435,6 +457,16 @@ fun RexxNavHost(
                         HistoryScreen(
                             items = state.history,
                             onReportAiItem = viewModel::reportHistoryItem,
+                            onRunAgain = { phrase ->
+                                viewModel.executeOrListen(phrase)
+                                navController.navigate(RexxRoute.Home) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onDeleteItem = viewModel::deleteHistoryItem,
                             onClearAll = viewModel::clearHistory
                         )
                     }
@@ -456,7 +488,7 @@ fun RexxNavHost(
                             onManualCityChange = viewModel::setManualCity,
                             onRefreshBackendHealth = viewModel::refreshBackendHealth,
                             onOpenDefaultAssistant = {
-                                runCatching { context.startActivity(viewModel.getDefaultAssistantIntent()) }
+                                runCatching { assistantRoleLauncher.launch(viewModel.getDefaultAssistantIntent()) }
                                     .onFailure { viewModel.showMessage("Open Android Settings → Apps → Default apps → Digital assistant app → REXX.") }
                             },
                             onOpenBatteryGuide = { showBatteryGuide = true },
@@ -552,7 +584,9 @@ fun RexxNavHost(
                             onDismissReauth = viewModel::dismissReauthPrompt,
                             onSignOut = {
                                 viewModel.signOut()
-                                navController.navigate(RexxRoute.SignIn)
+                                navController.navigate(RexxRoute.SignIn) {
+                                    popUpTo(0) { inclusive = true }
+                                }
                             },
                             onOpenPermissions = { navController.navigate(RexxRoute.PermissionsWizard) },
                             onBack = { navController.popBackStack() }
@@ -592,6 +626,15 @@ fun RexxNavHost(
                 }
             },
             onDecline = viewModel::dismissDisclosure
+        )
+    }
+
+    if (state.pendingClearHistoryConfirm) {
+        ConfirmDeleteDialog(
+            title = "Clear all history?",
+            message = "This permanently deletes all ${state.history.size} history entries from this device.",
+            onConfirm = viewModel::confirmClearHistory,
+            onDismiss = viewModel::dismissClearHistoryConfirm
         )
     }
 }

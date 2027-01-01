@@ -37,8 +37,17 @@ class RexxNotificationListenerService : NotificationListenerService() {
     private fun StatusBarNotification.toRawInput(): RawNotificationInput {
         val extras = notification.extras
         val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
-            ?: extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val subText = extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
+        val bigText = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+        val shortText = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val lines = extras?.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.mapNotNull { it?.toString()?.takeIf { s -> s.isNotBlank() } }
+            ?.joinToString(" ")
+            .orEmpty()
+        val combinedBody = listOf(bigText, shortText, lines, subText)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" ")
         val isSummary = (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
         val appLabel = try {
             val info = packageManager.getApplicationInfo(packageName, 0)
@@ -50,7 +59,7 @@ class RexxNotificationListenerService : NotificationListenerService() {
             packageName = packageName,
             appLabel = appLabel,
             title = title,
-            text = text,
+            text = combinedBody,
             isOngoing = isOngoing,
             isGroupSummary = isSummary
         )
