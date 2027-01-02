@@ -1,0 +1,91 @@
+name: Publish APK Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (defaults to v<versionName> from app/build.gradle.kts)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine release tag and metadata
+        id: meta
+        run: |
+          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n 1)
+          VERSION_CODE=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts | head -n 1)
+          INPUT_TAG="${{ inputs.tag }}"
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v${VERSION_NAME}"
+          fi
+          PERSONAL_SHA=$(sha256sum public/downloads/app-personal-debug.apk | awk '{print $1}')
+          PLAY_SHA=$(sha256sum public/downloads/app-play-debug.apk | awk '{print $1}')
+          PERSONAL_MB=$(awk "BEGIN {printf \"%.1f\", $(stat -c%s public/downloads/app-personal-debug.apk)/1048576}")
+          PLAY_MB=$(awk "BEGIN {printf \"%.1f\", $(stat -c%s public/downloads/app-play-debug.apk)/1048576}")
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          cat <<EOF > release_notes.md
+          # REXX ${TAG} (\`versionCode = ${VERSION_CODE}\`)
+
+          This release includes two updated Android debug APK editions:
+
+          - **\`app-personal-debug.apk\`** — Full voice assistant + 1 cm (\`64dp\`) 3D floating orb + optional autonomous Accessibility agent (${PERSONAL_MB} MB).
+          - **\`app-play-debug.apk\`** — Play-compliant deterministic build with Intents & fixed scripts only (${PLAY_MB} MB).
+
+          ### What's New in ${TAG}
+          - **Login persistence & voice-only UI** — Fixed startup auth persistence, refined voice-first UX, adaptive launcher icon, and upgraded creative executive email drafting.
+          - **1 cm (\`64dp\`) 3D floating orb** — Compact 3D floating orb with haptic tap response and Living AI obsidian UI redesign (AGSL liquid-light shader on Android 13+ with silk-ribbon fallback on API 26–32).
+          - **History commands & upgraded History screen** — \`OpenHistory\`, \`ClearHistory\`, and \`RepeatLastCommand\` across all 6 languages (\`EN\`, \`TE\`, \`HI\`, \`KN\`, \`ML\`, \`TA\`), live timestamps, search, filters, re-run, and delete.
+          - **QA & security fixes** — ZWNJ/ZWJ & Indic OTP redaction, Telugu grammar/contact fixes, stricter \`email_verified\` enforcement in Firestore rules & Worker, improved voice/wake-word/Accessibility handling, and zero-PII crash reporting.
+
+          ### Installation
+          1. **If you already have v1.0.0 installed:** uninstall v1.0.0 first (debug builds from different environments use different signing keys, so Android will not install over v1.0.0 directly).
+          2. Download your preferred APK above and open it on your Android phone.
+          3. Allow installation from this source if prompted.
+
+          Note: These are debug test builds, not production-signed Play Store releases.
+
+          ### SHA-256 Checksums
+          - \`app-personal-debug.apk\`: \`${PERSONAL_SHA}\`
+          - \`app-play-debug.apk\`: \`${PLAY_SHA}\`
+          EOF
+
+      - name: Create or update GitHub Release with APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              public/downloads/app-personal-debug.apk \
+              public/downloads/app-play-debug.apk \
+              --clobber
+            gh release edit "$TAG" \
+              --title "REXX ${TAG}" \
+              --notes-file release_notes.md \
+              --latest
+          else
+            gh release create "$TAG" \
+              public/downloads/app-personal-debug.apk \
+              public/downloads/app-play-debug.apk \
+              --target "${GITHUB_SHA}" \
+              --title "REXX ${TAG}" \
+              --notes-file release_notes.md \
+              --latest
+          fi
