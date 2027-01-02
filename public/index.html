@@ -344,7 +344,7 @@
       <div class="release-list" id="releaseList">
         <div class="release-item">
           <div class="release-top">
-            <span class="release-tag" id="fallbackVersion">v1.0.0</span>
+            <span class="release-tag" id="fallbackVersion">v1.1.0</span>
             <span class="release-date" id="fallbackDate">Current build</span>
           </div>
           <p class="release-notes">
@@ -358,12 +358,12 @@
     </section>
 
     <section class="card">
-      <h2>What's New in REXX v2</h2>
+      <h2>What's New in REXX v1.1.0</h2>
       <ul>
         <li><strong>Auto language detection</strong> — speak naturally in English, Telugu, Hindi, Kannada, Malayalam, Tamil, or mixed speech without picking a language upfront.</li>
-        <li><strong>96dp animated floating circle</strong> — draggable overlay with live voice-amplitude waves &amp; lock-screen assistant support (<code>ROLE_ASSISTANT</code>).</li>
-        <li><strong>Professional Email drafter &amp; in-app search</strong> — drafts structured emails and searches apps like Flipkart, Swiggy, Zomato, Spotify &amp; Maps.</li>
-        <li><strong>Obsidian / Orange / Red / Electric Blue UI</strong> — real velvet fur textures, Light &amp; Dark themes, and hard privacy blocks (never touches banking, UPI, passwords, or OTPs).</li>
+        <li><strong>1 cm (64dp) 3D floating orb</strong> — draggable overlay with live voice-amplitude waves, Living AI obsidian UI &amp; lock-screen assistant support (<code>ROLE_ASSISTANT</code>).</li>
+        <li><strong>History commands &amp; voice-only UI</strong> — open, repeat, and clear history across all 6 languages, with persistent login &amp; creative executive email drafting.</li>
+        <li><strong>Hardened privacy &amp; QA fixes</strong> — ZWNJ/ZWJ &amp; Indic OTP redaction, stricter <code>email_verified</code> enforcement, and zero-PII crash reporting.</li>
       </ul>
     </section>
 
@@ -533,11 +533,11 @@
           else setNotice(`Latest release ${latestTag} is ready — tap Download to save straight to your phone.`);
         } else {
           renderReleases([], localMeta);
-          if (manual) showToast(`Up to date: v${localMeta?.versionName || "1.0.0"}`);
+          if (manual) showToast(`Up to date: v${localMeta?.versionName || "1.1.0"}`);
         }
       } catch (_) {
         renderReleases([], localMeta);
-        if (manual) showToast(`Up to date: v${localMeta?.versionName || "1.0.0"}`);
+        if (manual) showToast(`Up to date: v${localMeta?.versionName || "1.1.0"}`);
       }
     }
 
