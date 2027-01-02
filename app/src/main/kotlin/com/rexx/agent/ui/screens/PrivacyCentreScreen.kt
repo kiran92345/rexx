@@ -13,16 +13,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -65,9 +69,18 @@ fun PrivacyCentreScreen(
     onBack: () -> Unit
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    var showBlockedApps by remember { mutableStateOf(false) }
+    var blockedQuery by remember { mutableStateOf("") }
     val ext = RexxThemeDefaults.colors
     val context = LocalContext.current
     val blockedPackageList = remember { PrivacyBlocklist.blockedPackages.sorted() }
+    val filteredBlocked = remember(blockedQuery, blockedPackageList) {
+        val q = blockedQuery.trim().lowercase()
+        if (q.isEmpty()) blockedPackageList
+        else blockedPackageList.filter { pkg ->
+            pkg.lowercase().contains(q) || friendlyBlockedName(pkg).lowercase().contains(q)
+        }
+    }
 
     RexxScreenBackground(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -131,27 +144,66 @@ fun PrivacyCentreScreen(
                 }
 
                 item {
-                    Text(
-                        text = "Hard-blocked apps (cannot be overridden)",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Hard-blocked apps",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = "${blockedPackageList.size} banking, UPI & security apps protected",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ext.textSecondary
+                                    )
+                                }
+                                TextButton(onClick = { showBlockedApps = !showBlockedApps }) {
+                                    Text(if (showBlockedApps) "Hide" else "Show")
+                                }
+                            }
+                            if (showBlockedApps) {
+                                OutlinedTextField(
+                                    value = blockedQuery,
+                                    onValueChange = { blockedQuery = it },
+                                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = ext.textSecondary) },
+                                    trailingIcon = {
+                                        if (blockedQuery.isNotEmpty()) {
+                                            IconButton(onClick = { blockedQuery = "" }) {
+                                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                                            }
+                                        }
+                                    },
+                                    placeholder = { Text("Filter blocked apps…", color = ext.textSecondary) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
                 }
 
-                items(blockedPackageList, key = { it }) { pkg ->
-                    RexxNeuCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 16.dp, elevation = 3.dp) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(Icons.Rounded.Block, null, tint = MaterialTheme.colorScheme.error)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(friendlyBlockedName(pkg), style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    "Hard-blocked • $pkg",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = ext.textSecondary
-                                )
+                if (showBlockedApps) {
+                    items(filteredBlocked, key = { it }) { pkg ->
+                        RexxNeuCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 16.dp, elevation = 3.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Rounded.Block, null, tint = MaterialTheme.colorScheme.error)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(friendlyBlockedName(pkg), style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        pkg,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = ext.textSecondary
+                                    )
+                                }
                             }
                         }
                     }
@@ -214,6 +266,8 @@ fun PrivacyCentreScreen(
     if (requiresReauthForDeletion) {
         val isGoogle = authProviderId == "google.com"
         val passwordState = rememberTextFieldState()
+        var reauthError by remember { mutableStateOf<String?>(null) }
+        val passwordText = passwordState.text.toString()
         AlertDialog(
             onDismissRequest = onDismissReauth,
             title = { Text(if (isGoogle) "Re-verify with Google" else "Confirm password to delete") },
@@ -228,15 +282,29 @@ fun PrivacyCentreScreen(
                             label = { Text("Password") },
                             modifier = Modifier.fillMaxWidth()
                         )
+                        if (reauthError != null) {
+                            Text(
+                                text = reauthError.orEmpty(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        if (isGoogle) onReauthGoogleAndDelete()
-                        else onReauthAndDelete(passwordState.text.toString())
+                        if (isGoogle) {
+                            onReauthGoogleAndDelete()
+                        } else if (passwordText.isBlank()) {
+                            reauthError = "Enter your password to continue."
+                        } else {
+                            reauthError = null
+                            onReauthAndDelete(passwordText)
+                        }
                     },
+                    enabled = isGoogle || passwordText.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError

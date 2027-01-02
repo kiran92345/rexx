@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer luminous liquid-glass orb -->
+    <path android:pathData="M54,54m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="46"
+                android:centerY="44"
+                android:gradientRadius="32"
+                android:type="radial">
+                <item android:color="#FFEAF2FF" android:offset="0" />
+                <item android:color="#FF38BDF8" android:offset="0.32" />
+                <item android:color="#FF4F7CFF" android:offset="0.64" />
+                <item android:color="#FF8B5CF6" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Crisp Fresnel rim highlight -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0"
+        android:strokeWidth="1.6">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="78"
+                android:endY="78"
+                android:startX="30"
+                android:startY="30"
+                android:type="linear">
+                <item android:color="#E6FFFFFF" android:offset="0" />
+                <item android:color="#6638BDF8" android:offset="0.5" />
+                <item android:color="#99C084FC" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Acoustic silk wave filament across center -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,54 C40,42 46,66 54,54 C62,42 68,66 74,54"
+        android:strokeAlpha="0.92"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.6" />
+</vector>

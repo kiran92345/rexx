@@ -47,7 +47,7 @@ const payload = {
       downloadUrl: "./downloads/app-personal-debug.apk",
       availableLocally: personalAsset.available,
       sizeBytes: personalAsset.sizeBytes,
-      description: "Full voice assistant + 96dp floating circle + optional autonomous Accessibility agent."
+      description: "Full voice assistant + 1 cm (64dp) 3D floating orb + optional autonomous Accessibility agent."
     },
     {
       id: "play",

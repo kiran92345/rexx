@@ -167,17 +167,22 @@ fun NoInternetBanner(modifier: Modifier = Modifier) {
 @Composable
 fun ProminentDisclosureDialog(
     kind: PermissionKind,
+    autonomousAgentEnabled: Boolean = false,
     onAccept: () -> Unit,
     onDecline: () -> Unit
 ) {
     val isAccessibility = kind == PermissionKind.ACCESSIBILITY
     val bodyText = if (isAccessibility) {
-        "REXX uses the Android AccessibilityService API only after your explicit consent to perform requested actions (Home, Back, Recents, Notifications, Scroll) and optional deterministic messaging scripts.\n\n" +
-            "• REXX is NOT an accessibility tool (isAccessibilityTool=false).\n" +
-            "• REXX never acts autonomously or plans taps on its own.\n" +
+        val modeLine = if (autonomousAgentEnabled) {
+            "• Personal build: multi-step screen assistance runs only after you explicitly ask.\n"
+        } else {
+            "• Fixed, user-commanded actions only — never plans taps on its own.\n"
+        }
+        "REXX uses Android Accessibility only after your explicit consent to perform requested actions (Home, Back, Recents, Notifications, Scroll) and optional messaging shortcuts.\n\n" +
+            modeLine +
             "• Banking, UPI, payment, password manager, authenticator apps, and password/OTP fields are hard-blocked.\n" +
             "• Screen content is never uploaded or sent to AI.\n\n" +
-            "If you decline, REXX continues working in limited mode using Android Intents."
+            "If you decline, REXX continues working with standard Android shortcuts."
     } else {
         "REXX uses Android Notification Access only when you opt in to read notifications aloud after a spoken command.\n\n" +
             "• Notifications from banking, UPI, payment, and authenticator apps are hard-blocked.\n" +

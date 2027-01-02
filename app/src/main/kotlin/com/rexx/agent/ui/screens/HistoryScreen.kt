@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Flag
@@ -54,8 +55,8 @@ import java.util.Locale
 
 enum class HistoryFilter(val label: String) {
     ALL("All"),
-    LOCAL("Local rules"),
-    AI("AI gateway"),
+    LOCAL("On-device"),
+    AI("Cloud AI"),
     ROUTINE("Routines"),
     FAILED("Failed")
 }
@@ -196,15 +197,26 @@ fun HistoryScreen(
             } else if (filteredItems.isEmpty()) {
                 item {
                     RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "No matching history entries.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = ext.textSecondary
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "No matching history entries.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = ext.textSecondary
+                            )
+                            TextButton(
+                                onClick = {
+                                    searchQuery = ""
+                                    selectedFilter = HistoryFilter.ALL
+                                }
+                            ) {
+                                Text("Clear filters")
+                            }
+                        }
                     }
                 }
             }
             items(filteredItems, key = { it.id }) { item ->
+                val itemContext = androidx.compose.ui.platform.LocalContext.current
                 RexxNeuCard(
                     modifier = Modifier.fillMaxWidth(),
                     accentRim = if (!item.succeeded) MaterialTheme.colorScheme.error.copy(alpha = 0.5f) else null
@@ -218,8 +230,8 @@ fun HistoryScreen(
                             Text(
                                 text = "${item.language.nativeName} • ${
                                     when (item.source) {
-                                        CommandSource.RULE_ENGINE -> "Local rules"
-                                        CommandSource.GEMINI_PROXY -> "AI gateway"
+                                        CommandSource.RULE_ENGINE -> "On-device"
+                                        CommandSource.GEMINI_PROXY -> "Cloud AI"
                                         CommandSource.ROUTINE -> "Routine"
                                     }
                                 }",
@@ -268,6 +280,19 @@ fun HistoryScreen(
                                     Icon(Icons.Rounded.Replay, contentDescription = null)
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Re-run")
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val cm = itemContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("REXX command", item.transcript))
+                                        android.widget.Toast.makeText(itemContext, "Copied to clipboard", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ContentCopy,
+                                        contentDescription = "Copy command",
+                                        tint = ext.textSecondary
+                                    )
                                 }
                             }
                             IconButton(onClick = { onDeleteItem(item.id) }) {

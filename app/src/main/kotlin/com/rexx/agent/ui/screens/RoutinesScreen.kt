@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
@@ -49,7 +50,8 @@ fun RoutinesScreen(
     defaultLanguage: AppLanguage,
     onUpsertRoutine: (String?, String, String, AppLanguage, List<String>) -> Boolean,
     onToggleRoutine: (String) -> Unit,
-    onDeleteRoutine: (String) -> Unit
+    onDeleteRoutine: (String) -> Unit,
+    onRunRoutine: (String) -> Unit = {}
 ) {
     var editingRoutine by remember { mutableStateOf<Routine?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -110,9 +112,10 @@ fun RoutinesScreen(
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     Text(
-                                        text = "Say: \"${routine.triggerPhrase}\" (${routine.language.nativeName})",
+                                        text = "Say: \"${routine.triggerPhrase}\" (${routine.language.nativeName})" +
+                                            if (!routine.isEnabled) " • Paused" else "",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = ext.accentWarm
+                                        color = if (routine.isEnabled) ext.accentWarm else ext.textSecondary
                                     )
                                 }
                                 Switch(
@@ -129,22 +132,32 @@ fun RoutinesScreen(
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                IconButton(
-                                    onClick = {
-                                        editingRoutine = routine
-                                        showEditor = true
-                                    }
+                                TextButton(
+                                    onClick = { onRunRoutine(routine.triggerPhrase) },
+                                    enabled = routine.isEnabled && routine.triggerPhrase.isNotBlank()
                                 ) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "Edit routine")
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                                    Text("Run now")
                                 }
-                                IconButton(onClick = { deleteCandidate = routine }) {
-                                    Icon(
-                                        Icons.Rounded.Delete,
-                                        contentDescription = "Delete routine",
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
+                                Row {
+                                    IconButton(
+                                        onClick = {
+                                            editingRoutine = routine
+                                            showEditor = true
+                                        }
+                                    ) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit routine")
+                                    }
+                                    IconButton(onClick = { deleteCandidate = routine }) {
+                                        Icon(
+                                            Icons.Rounded.Delete,
+                                            contentDescription = "Delete routine",
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                 }
                             }
                         }

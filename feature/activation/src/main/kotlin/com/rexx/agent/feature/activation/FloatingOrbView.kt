@@ -18,12 +18,12 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Hardware-accelerated ~96dp (~1.5 cm) circular orb view used by both
+ * Hardware-accelerated ~64dp (~1.0 cm) 3D glass-sphere orb view used by both
  * [FloatingButtonService] and [RexxVoiceInteractionSession].
  *
- * Shows all 6 [AssistantState]s with live voice-amplitude waves in LISTENING
- * and radiating reply pulse waves in SPEAKING. Uses Black / Orange / Red /
- * Electric Blue / White palette aligned with REXX v2.
+ * Shows all 6 [AssistantState]s with live voice-amplitude waves in LISTENING,
+ * radiating reply pulse waves in SPEAKING, a 3D specular highlight, Fresnel glass rim,
+ * and a springy 3D pop-in animation when invoked over any app.
  */
 class FloatingOrbView @JvmOverloads constructor(
     context: Context,
@@ -38,6 +38,8 @@ class FloatingOrbView @JvmOverloads constructor(
     private var followUpActive: Boolean = false
 
     private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val specularPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -57,6 +59,8 @@ class FloatingOrbView @JvmOverloads constructor(
     private var lastH = 0
     private var idleGradient: Shader? = null
     private var activeGradient: Shader? = null
+    private var specularGradient: Shader? = null
+    private var shadowGradient: Shader? = null
     private var thinkingSweep: Shader? = null
 
     private val animator: ValueAnimator = ValueAnimator.ofFloat(0f, (2f * PI).toFloat()).apply {
@@ -76,6 +80,29 @@ class FloatingOrbView @JvmOverloads constructor(
 
     init {
         setLayerType(LAYER_TYPE_HARDWARE, null)
+        cameraDistance = 8_000f * resources.displayMetrics.density
+    }
+
+    /**
+     * Plays a tactile 3D pop-in spring animation (scale + perspective X-tilt + elevation)
+     * whenever "Hey Rex" or the assistant gesture invokes the ~1 cm floating orb.
+     */
+    fun playPopIn3D() {
+        animate().cancel()
+        alpha = 0f
+        scaleX = 0.32f
+        scaleY = 0.32f
+        rotationX = 28f
+        translationZ = 0f
+        animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .rotationX(0f)
+            .translationZ(18f * resources.displayMetrics.density)
+            .setDuration(420L)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.85f))
+            .start()
     }
 
     fun applySnapshot(snapshot: FloatingOrbSnapshot) {
@@ -107,9 +134,11 @@ class FloatingOrbView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         updateAnimatorForState()
+        playPopIn3D()
     }
 
     override fun onDetachedFromWindow() {
+        animate().cancel()
         animator.cancel()
         super.onDetachedFromWindow()
     }
@@ -163,6 +192,32 @@ class FloatingOrbView @JvmOverloads constructor(
             radius * 1.3f,
             intArrayOf(primaryColor, innerColor, Color.parseColor("#FF030305")),
             floatArrayOf(0f, 0.50f, 1f),
+            Shader.TileMode.CLAMP
+        )
+
+        specularGradient = RadialGradient(
+            cx - radius * 0.34f,
+            cy - radius * 0.38f,
+            radius * 0.62f,
+            intArrayOf(
+                Color.argb(175, 255, 255, 255),
+                Color.argb(65, 214, 238, 255),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.42f, 1f),
+            Shader.TileMode.CLAMP
+        )
+
+        shadowGradient = RadialGradient(
+            cx,
+            cy + radius * 0.92f,
+            radius * 0.85f,
+            intArrayOf(
+                Color.argb(110, 0, 0, 0),
+                Color.argb(40, 0, 0, 0),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.52f, 1f),
             Shader.TileMode.CLAMP
         )
 
@@ -262,7 +317,11 @@ class FloatingOrbView @JvmOverloads constructor(
             }
         }
 
-        // 2. Dark 3D sphere body
+        // 2. Soft 3D drop shadow beneath the floating sphere
+        shadowPaint.shader = shadowGradient
+        canvas.drawCircle(cx, cy + baseRadius * 0.20f, baseRadius * 1.15f, shadowPaint)
+
+        // 3. Obsidian 3D sphere body
         val coreScale = when (currentState) {
             AssistantState.LISTENING -> 1f + smoothedAmplitude * 0.08f
             AssistantState.SPEAKING -> 1f + 0.04f * breathe
@@ -272,7 +331,11 @@ class FloatingOrbView @JvmOverloads constructor(
         corePaint.shader = if (currentState == AssistantState.IDLE) idleGradient else activeGradient
         canvas.drawCircle(cx, cy, bodyRadius, corePaint)
 
-        // 3. Rim highlight
+        // 4. 3D glass specular highlight (upper-left key light)
+        specularPaint.shader = specularGradient
+        canvas.drawCircle(cx, cy, bodyRadius * 0.96f, specularPaint)
+
+        // 5. Fresnel rim highlight
         rimPaint.shader = null
         rimPaint.strokeWidth = 2f * density
         rimPaint.color = when (currentState) {
@@ -285,7 +348,7 @@ class FloatingOrbView @JvmOverloads constructor(
         }
         canvas.drawCircle(cx, cy, bodyRadius, rimPaint)
 
-        // 4. Center waveform bars / state icon inside the orb
+        // 6. Center waveform bars / state icon inside the orb
         drawCenterGlyph(canvas, cx, cy, bodyRadius, density)
 
         canvas.restore()

@@ -56,13 +56,13 @@ class RexxVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
 
     override fun onCreateContentView(): View {
         val density = context.resources.displayMetrics.density
-        val pad = (20 * density).toInt()
-        val orbSize = (96 * density).toInt()
+        val pad = (18 * density).toInt()
+        val orbSize = (FloatingButtonService.BUBBLE_SIZE_DP * density).toInt()
 
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(pad, (28 * density).toInt(), pad, pad)
+            setPadding(pad, (22 * density).toInt(), pad, pad)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -74,16 +74,16 @@ class RexxVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
                     28 * density, 28 * density,
                     0f, 0f, 0f, 0f
                 )
-                setColor(Color.parseColor("#E60A0A0D"))
-                setStroke((1.5f * density).toInt(), Color.parseColor("#66FF6A1A"))
+                setColor(Color.parseColor("#EB05060A"))
+                setStroke((1f * density).toInt(), Color.parseColor("#5538BDF8"))
             }
         }
 
         val orb = FloatingOrbView(context).apply {
             layoutParams = LinearLayout.LayoutParams(orbSize, orbSize).apply {
-                bottomMargin = (14 * density).toInt()
+                bottomMargin = (12 * density).toInt()
             }
-            contentDescription = "REXX voice assistant orb"
+            contentDescription = "REXX voice assistant 3D orb"
             setOnClickListener {
                 RexxLiveAssistantBus.emitAction(AssistantOverlayAction.ToggleListening)
                 launchAppVoiceCapture(requestUnlock = false)
@@ -95,7 +95,7 @@ class RexxVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
         val status = TextView(context).apply {
             text = "Listening…"
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, (6 * density).toInt())
@@ -105,8 +105,8 @@ class RexxVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
 
         val lockHint = TextView(context).apply {
             text = "Locked screen: safe commands only. Unlock for calls, messages, or emails."
-            setTextColor(Color.parseColor("#FFFFB085"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.parseColor("#FF7DD3FC"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             gravity = Gravity.CENTER
             visibility = View.GONE
             setPadding(0, 0, 0, (12 * density).toInt())
@@ -125,7 +125,7 @@ class RexxVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
             setTextColor(Color.BLACK)
             background = GradientDrawable().apply {
                 cornerRadius = 20 * density
-                setColor(Color.parseColor("#FFFF6A1A"))
+                setColor(Color.parseColor("#FFFFFFFF"))
             }
             setPadding((18 * density).toInt(), (8 * density).toInt(), (18 * density).toInt(), (8 * density).toInt())
             setOnClickListener {
@@ -141,7 +141,7 @@ class RexxVoiceInteractionSession(context: Context) : VoiceInteractionSession(co
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 cornerRadius = 20 * density
-                setColor(Color.parseColor("#FF2A2A32"))
+                setColor(Color.parseColor("#FF1C1F2B"))
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,

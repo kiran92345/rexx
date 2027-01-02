@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilterChip
@@ -69,6 +71,17 @@ fun CommandLibraryScreen(
             value = query,
             onValueChange = { query = it },
             leadingIcon = { Icon(Icons.Rounded.Search, null, tint = ext.textSecondary) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    androidx.compose.material3.IconButton(onClick = { query = "" }) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Rounded.Close,
+                            contentDescription = "Clear search",
+                            tint = ext.textSecondary
+                        )
+                    }
+                }
+            },
             placeholder = { Text("Search commands or phrases…", color = ext.textSecondary) },
             singleLine = true,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
@@ -123,8 +136,30 @@ fun CommandLibraryScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (filtered.isEmpty()) {
+                item {
+                    RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "No matching commands found.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = ext.textSecondary
+                            )
+                            TextButton(
+                                onClick = {
+                                    query = ""
+                                    selectedCategory = null
+                                }
+                            ) {
+                                Text("Clear filters")
+                            }
+                        }
+                    }
+                }
+            }
             items(filtered, key = { it.id }) { example ->
                 val phrase = example.phrases[language].orEmpty()
+                val itemContext = androidx.compose.ui.platform.LocalContext.current
                 RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         FlowRow(
@@ -137,7 +172,7 @@ fun CommandLibraryScreen(
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = if (example.usesIntentOnly) "Official Intent/API" else "Opt-in Accessibility",
+                                text = if (example.usesIntentOnly) "Direct action" else "Screen assist",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (example.usesIntentOnly) ext.accentPrimary else ext.accentWarm
                             )
@@ -163,11 +198,26 @@ fun CommandLibraryScreen(
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(onClick = { onTryCommand(phrase) }) {
-                                Icon(Icons.Rounded.PlayArrow, null)
-                                Text("Run command")
+                            Text(
+                                text = "Say this phrase aloud",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ext.textSecondary.copy(alpha = 0.72f)
+                            )
+                            androidx.compose.material3.IconButton(
+                                onClick = {
+                                    val cm = itemContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("REXX command", phrase))
+                                    android.widget.Toast.makeText(itemContext, "Copied to clipboard", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy phrase",
+                                    tint = ext.textSecondary
+                                )
                             }
                         }
                     }

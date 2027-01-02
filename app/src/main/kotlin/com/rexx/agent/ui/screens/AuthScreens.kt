@@ -73,9 +73,9 @@ fun SignInScreen(
             RexxTopHeader(
                 title = "Sign in to REXX",
                 subtitle = if (backendStatus == CloudBackendStatus.CONNECTED) {
-                    "Firebase Authentication connected"
+                    "Sync your routines and preferences across devices"
                 } else {
-                    "Add app/google-services.json to enable cloud auth"
+                    "Cloud sign-in isn't enabled in this build"
                 },
                 onBack = onBack
             )
@@ -142,7 +142,7 @@ fun SignInScreen(
                         ) {
                             Icon(Icons.Rounded.AccountCircle, null)
                             Spacer(modifier = Modifier.padding(4.dp))
-                            Text("Continue with Google (Credential Manager)")
+                            Text("Continue with Google")
                         }
                         if (backendStatus == CloudBackendStatus.NOT_CONFIGURED) {
                             TextButton(
@@ -158,10 +158,10 @@ fun SignInScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    TextButton(onClick = onGoToForgot) {
+                    TextButton(onClick = { onClearError(); onGoToForgot() }) {
                         Text("Forgot password?", color = ext.accentWarm)
                     }
-                    TextButton(onClick = onGoToSignUp) {
+                    TextButton(onClick = { onClearError(); onGoToSignUp() }) {
                         Text("Create account", color = ext.accentPrimary)
                     }
                 }
@@ -192,7 +192,7 @@ fun SignUpScreen(
         ) {
             RexxTopHeader(
                 title = "Create account",
-                subtitle = "Firebase Spark free plan — zero credit card required",
+                subtitle = "Sync your routines and preferences securely across devices",
                 onBack = onBack
             )
             Column(
@@ -250,7 +250,7 @@ fun SignUpScreen(
                                 CircularProgressIndicator(color = MaterialTheme.colorScheme.onPrimary)
                             } else {
                                 Text(
-                                    "Create account & verify email",
+                                    "Create account",
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -259,7 +259,7 @@ fun SignUpScreen(
                     }
                 }
                 Text(
-                    text = "Notice: Device speech recognition may use your device's speech provider. Unmatched fallback commands sent to Gemini free tier may be used by Google to improve its products (with phone numbers & messages redacted).",
+                    text = "Notice: Spoken requests may be processed by your device's speech service or REXX's cloud service (phone numbers and message bodies are stripped before any AI call).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = RexxThemeDefaults.colors.textSecondary
                 )
@@ -272,11 +272,16 @@ fun SignUpScreen(
 fun ForgotPasswordScreen(
     isBusy: Boolean,
     authError: String?,
+    onClearError: () -> Unit = {},
     onSentReset: (String) -> Unit,
     onBack: () -> Unit
 ) {
     val emailState = rememberTextFieldState()
     val email = emailState.text.toString()
+
+    androidx.compose.runtime.LaunchedEffect(email) {
+        if (authError != null) onClearError()
+    }
 
     RexxScreenBackground(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -287,7 +292,7 @@ fun ForgotPasswordScreen(
         ) {
             RexxTopHeader(
                 title = "Reset password",
-                subtitle = "Receive a secure Firebase password reset email",
+                subtitle = "We'll email you a link to reset your password",
                 onBack = onBack
             )
             Column(
@@ -364,7 +369,7 @@ fun EmailVerificationScreen(
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            text = "Account: $email\nOpen the verification link sent by Firebase, then tap below to refresh.",
+                            text = "Account: $email\nOpen the verification link we sent you, then tap below to refresh.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = RexxThemeDefaults.colors.textSecondary
                         )

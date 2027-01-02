@@ -13,7 +13,7 @@
     "Malayalam",
     "Tamil"
   ],
-  "updatedAt": "2027-01-01T03:30:00.000Z",
+  "updatedAt": "2027-01-02T02:27:32.726Z",
   "repo": "kiran92345/rexx",
   "releasesUrl": "https://github.com/kiran92345/rexx/releases",
   "allReleasesApi": "https://api.github.com/repos/kiran92345/rexx/releases?per_page=6",
@@ -24,8 +24,8 @@
       "assetName": "app-personal-debug.apk",
       "downloadUrl": "./downloads/app-personal-debug.apk",
       "availableLocally": true,
-      "sizeBytes": 34514992,
-      "description": "Full voice assistant + 96dp floating circle + optional autonomous Accessibility agent."
+      "sizeBytes": 34176414,
+      "description": "Full voice assistant + 1 cm (64dp) 3D floating orb + optional autonomous Accessibility agent."
     },
     {
       "id": "play",
@@ -33,7 +33,7 @@
       "assetName": "app-play-debug.apk",
       "downloadUrl": "./downloads/app-play-debug.apk",
       "availableLocally": true,
-      "sizeBytes": 34498564,
+      "sizeBytes": 34160006,
       "description": "Play-compliant deterministic build with Intents & fixed scripts only."
     }
   ]

@@ -83,6 +83,17 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 import javax.inject.Inject
 
+enum class StartupDestination { HOME, ONBOARDING }
+
+internal fun resolveStartupDestination(
+    isSignedIn: Boolean,
+    onboardingCompleted: Boolean
+): StartupDestination = if (isSignedIn || onboardingCompleted) {
+    StartupDestination.HOME
+} else {
+    StartupDestination.ONBOARDING
+}
+
 data class RexxUiState(
     val settings: UserSettings = CommandCatalog.defaultSettings,
     val permissions: List<PermissionItemState> = CommandCatalog.initialPermissions(),
@@ -90,6 +101,7 @@ data class RexxUiState(
     val history: List<HistoryItem> = emptyList(),
     val assistantState: AssistantState = AssistantState.IDLE,
     val liveTranscript: String = "",
+    val lastCommandPhrase: String = "",
     val voiceAmplitude: Float = 0f,
     val followUpActive: Boolean = false,
     val isLockedScreenMode: Boolean = false,
@@ -111,6 +123,9 @@ data class RexxUiState(
     val backendHealthSummary: String = "Checking gateway…",
     val isSignedIn: Boolean = false,
     val isEmailVerified: Boolean = false,
+    val onboardingCompleted: Boolean = false,
+    val isAuthResolved: Boolean = false,
+    val isOnboardingLoaded: Boolean = false,
     val authBusy: Boolean = false,
     val authError: String? = null,
     val requiresReauthForDeletion: Boolean = false,
@@ -124,7 +139,9 @@ data class RexxUiState(
     val openHistoryEvent: Boolean = false,
     val pendingClearHistoryConfirm: Boolean = false,
     val snackbarMessage: String? = null
-)
+) {
+    val isStartupReady: Boolean get() = isAuthResolved && isOnboardingLoaded
+}
 
 @HiltViewModel
 class RexxAppViewModel @Inject constructor(
@@ -148,8 +165,17 @@ class RexxAppViewModel @Inject constructor(
     private val json: Json
 ) : ViewModel() {
 
+    private val initialAuthUser = runCatching { authRepository.currentUser }.getOrNull()
+
     private val _uiState = MutableStateFlow(
-        RexxUiState(cloudBackendStatus = authRepository.backendStatus)
+        RexxUiState(
+            cloudBackendStatus = authRepository.backendStatus,
+            userUid = initialAuthUser?.uid,
+            userEmail = initialAuthUser?.email ?: "Not signed in",
+            authProviderId = initialAuthUser?.providerId ?: "password",
+            isSignedIn = initialAuthUser != null,
+            isEmailVerified = initialAuthUser?.isEmailVerified ?: false
+        )
     )
     val uiState: StateFlow<RexxUiState> = _uiState.asStateFlow()
 
@@ -195,6 +221,16 @@ class RexxAppViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            settingsStore.onboardingCompletedFlow.collect { done ->
+                _uiState.update {
+                    it.copy(
+                        onboardingCompleted = done,
+                        isOnboardingLoaded = true
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
             authRepository.observeAuthState().collect { user ->
                 _uiState.update {
                     it.copy(
@@ -203,7 +239,8 @@ class RexxAppViewModel @Inject constructor(
                         userEmail = user?.email ?: "Not signed in",
                         authProviderId = user?.providerId ?: "password",
                         isSignedIn = user != null,
-                        isEmailVerified = user?.isEmailVerified ?: false
+                        isEmailVerified = user?.isEmailVerified ?: false,
+                        isAuthResolved = true
                     )
                 }
             }
@@ -469,8 +506,11 @@ class RexxAppViewModel @Inject constructor(
                             authBusy = false,
                             userUid = res.value.uid,
                             userEmail = res.value.email,
+                            authProviderId = res.value.providerId,
                             isSignedIn = true,
-                            isEmailVerified = res.value.isEmailVerified
+                            isEmailVerified = res.value.isEmailVerified,
+                            onboardingCompleted = true,
+                            isAuthResolved = true
                         )
                     }
                     settingsStore.setOnboardingCompleted(true)
@@ -480,7 +520,7 @@ class RexxAppViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             authBusy = false,
-                            authError = "Firebase is not configured yet. Add app/google-services.json (see README) or tap Continue offline."
+                            authError = "Cloud sign-in isn't available in this build. You can continue offline on this device."
                         )
                     }
                 }
@@ -501,18 +541,22 @@ class RexxAppViewModel @Inject constructor(
                             authBusy = false,
                             userUid = res.value.uid,
                             userEmail = res.value.email,
+                            authProviderId = res.value.providerId,
                             isSignedIn = true,
                             isEmailVerified = res.value.isEmailVerified,
+                            onboardingCompleted = true,
+                            isAuthResolved = true,
                             snackbarMessage = "Verification email sent."
                         )
                     }
+                    settingsStore.setOnboardingCompleted(true)
                     onSuccess()
                 }
                 AuthOutcome.NotConfigured -> {
                     _uiState.update {
                         it.copy(
                             authBusy = false,
-                            authError = "Firebase is not configured yet. Add app/google-services.json to enable accounts."
+                            authError = "Account creation isn't available in this build. Continue offline to use REXX on this device."
                         )
                     }
                 }
@@ -533,8 +577,11 @@ class RexxAppViewModel @Inject constructor(
                             authBusy = false,
                             userUid = res.value.uid,
                             userEmail = res.value.email,
+                            authProviderId = res.value.providerId,
                             isSignedIn = true,
-                            isEmailVerified = res.value.isEmailVerified
+                            isEmailVerified = res.value.isEmailVerified,
+                            onboardingCompleted = true,
+                            isAuthResolved = true
                         )
                     }
                     settingsStore.setOnboardingCompleted(true)
@@ -544,7 +591,7 @@ class RexxAppViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             authBusy = false,
-                            authError = "Firebase is not configured yet. Add app/google-services.json and REXX_GOOGLE_WEB_CLIENT_ID."
+                            authError = "Google sign-in isn't available in this build. You can continue offline on this device."
                         )
                     }
                 }
@@ -552,6 +599,13 @@ class RexxAppViewModel @Inject constructor(
                     _uiState.update { it.copy(authBusy = false, authError = res.message) }
                 }
             }
+        }
+    }
+
+    fun completeOnboarding() {
+        _uiState.update { it.copy(onboardingCompleted = true, isOnboardingLoaded = true) }
+        viewModelScope.launch {
+            settingsStore.setOnboardingCompleted(true)
         }
     }
 
@@ -565,7 +619,7 @@ class RexxAppViewModel @Inject constructor(
                 AuthOutcome.NotConfigured -> _uiState.update {
                     it.copy(
                         authBusy = false,
-                        authError = "Firebase is not configured yet. Add app/google-services.json first."
+                        authError = "Password reset isn't available in this build."
                     )
                 }
                 is AuthOutcome.Error -> _uiState.update {
@@ -611,12 +665,14 @@ class RexxAppViewModel @Inject constructor(
     fun signOut() {
         viewModelScope.launch {
             authRepository.signOut()
+            settingsStore.setOnboardingCompleted(false)
             _uiState.update {
                 it.copy(
                     isSignedIn = false,
                     userUid = null,
                     userEmail = "Not signed in",
                     isEmailVerified = false,
+                    onboardingCompleted = false,
                     snackbarMessage = "Signed out."
                 )
             }
@@ -656,6 +712,9 @@ class RexxAppViewModel @Inject constructor(
                     _uiState.update {
                         RexxUiState(
                             cloudBackendStatus = authRepository.backendStatus,
+                            isAuthResolved = true,
+                            isOnboardingLoaded = true,
+                            onboardingCompleted = false,
                             snackbarMessage = "Account and local data deleted."
                         )
                     }
@@ -674,7 +733,10 @@ class RexxAppViewModel @Inject constructor(
                     _uiState.update {
                         RexxUiState(
                             cloudBackendStatus = authRepository.backendStatus,
-                            snackbarMessage = "Local data cleared (cloud backend not configured)."
+                            isAuthResolved = true,
+                            isOnboardingLoaded = true,
+                            onboardingCompleted = false,
+                            snackbarMessage = "Local data cleared."
                         )
                     }
                     onDeleted()
@@ -831,6 +893,7 @@ class RexxAppViewModel @Inject constructor(
                     assistantState = AssistantState.ERROR,
                     followUpActive = false,
                     liveTranscript = rawText,
+                    lastCommandPhrase = rawText,
                     lastReply = unlockMsg
                 )
             }
@@ -842,6 +905,7 @@ class RexxAppViewModel @Inject constructor(
         // Match user-defined fixed-step routine before single command parsing
         val matchedRoutine = RoutineMatcher.findMatchingRoutine(rawText, stateSnap.routines)
         if (matchedRoutine != null) {
+            _uiState.update { it.copy(lastCommandPhrase = rawText) }
             runRoutineSteps(rawText, matchedRoutine, lang)
             return
         }
@@ -853,6 +917,7 @@ class RexxAppViewModel @Inject constructor(
                 it.copy(
                     assistantState = AssistantState.THINKING,
                     liveTranscript = rawText,
+                    lastCommandPhrase = rawText,
                     followUpActive = false,
                     lastReply = "Matching command in ${lang.englishName}…",
                     disambiguationOptions = emptyList(),
@@ -1224,7 +1289,7 @@ class RexxAppViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         assistantState = AssistantState.THINKING,
-                        lastReply = "No local rule matched — asking Gemini proxy (PII redacted)…"
+                        lastReply = "Understanding your request…"
                     )
                 }
                 when (val aiRes = geminiProxyClient.classifyFallback(BuildConfig.WORKER_BASE_URL, transcript, lang)) {
@@ -1373,27 +1438,59 @@ class RexxAppViewModel @Inject constructor(
         lang: AppLanguage
     ): EmailDraft {
         val cleaned = concern.trim().replaceFirstChar { it.uppercase() }
-        val subject = cleaned.take(64).trimEnd('.', '!', '?')
-        val greeting = if (!recipient.isNullOrBlank()) "Dear ${recipient.trim()}," else "Dear Sir/Madam,"
+        val lower = cleaned.lowercase()
+        val isLeave = listOf("leave", "sick", "fever", "holiday", "vacation", "సెలవు", "छुट्टी").any { it in lower }
+        val isApology = listOf("sorry", "apolog", "delay", "late", "క్షమ", "माफ़", "माफ").any { it in lower }
+        val isMeeting = listOf("meeting", "call", "schedule", "discuss", "sync", "సమావేశం", "మీటింగ్", "मीटिंग").any { it in lower }
+        val isThanks = listOf("thank", "appreciate", "grateful", "ధన్యవాద", "धन्यवाद").any { it in lower }
+        val toName = recipient?.trim().orEmpty()
+        val subject = when {
+            isLeave && lang == AppLanguage.ENGLISH -> "Leave Request — ${cleaned.take(36).trimEnd('.', '!', '?')}"
+            isApology && lang == AppLanguage.ENGLISH -> "Apologies & Update — ${cleaned.take(36).trimEnd('.', '!', '?')}"
+            isMeeting && lang == AppLanguage.ENGLISH -> "Meeting Request — ${cleaned.take(36).trimEnd('.', '!', '?')}"
+            isThanks && lang == AppLanguage.ENGLISH -> "Thank You — ${cleaned.take(36).trimEnd('.', '!', '?')}"
+            else -> cleaned.take(64).trimEnd('.', '!', '?')
+        }
+        val greeting = when (lang) {
+            AppLanguage.TELUGU -> if (toName.isNotEmpty()) "గౌరవనీయులైన $toName గారికి," else "నమస్కారం,"
+            AppLanguage.HINDI -> if (toName.isNotEmpty()) "प्रिय $toName," else "महोदय/महोदया,"
+            else -> if (toName.isNotEmpty()) "Dear $toName," else "Hi,"
+        }
         return when (lang) {
             AppLanguage.TELUGU -> EmailDraft(
                 subject = subject,
-                greeting = if (!recipient.isNullOrBlank()) "గౌరవనీయులైన ${recipient.trim()} గారికి," else "నమస్కారం,",
-                body = "$cleaned గురించి మీ దృష్టికి తీసుకురావడానికి ఈ ఇమెయిల్ రాస్తున్నాను. దయచేసి మీ సౌకర్యార్థం స్పందించగలరు.",
+                greeting = greeting,
+                body = when {
+                    isLeave -> "$cleaned కారణంగా నాకు సెలవు మంజూరు చేయగలరని వినమ్రంగా కోరుతున్నాను. అవసరమైన పనులను త్వరగా పూర్తి చేసి, తిరిగి వచ్చిన వెంటనే అప్‌డేట్ ఇస్తాను."
+                    isApology -> "$cleaned వల్ల కలిగిన అసౌకర్యానికి హృదయపూర్వకంగా క్షమాపణలు కోరుతున్నాను. దీనిని త్వరితగతిన సరిచేయడానికి ప్రయత్నిస్తున్నాను."
+                    isMeeting -> "$cleaned విషయమై మీతో కొద్దిసేపు చర్చించాలనుకుంటున్నాను. మీకు అనుకూలమైన సమయాన్ని తెలియజేయగలరు."
+                    else -> "$cleaned గురించి మీ దృష్టికి తీసుకురావడానికి ఈ ఇమెయిల్ రాస్తున్నాను. దయచేసి మీ సౌకర్యార్థం స్పందించగలరు."
+                },
                 signOff = "భవదీయులు,",
                 provider = "local-template"
             )
             AppLanguage.HINDI -> EmailDraft(
                 subject = subject,
-                greeting = if (!recipient.isNullOrBlank()) "प्रिय ${recipient.trim()}," else "महोदय/महोदया,",
-                body = "मैं यह ईमेल $cleaned के संबंध में लिख रहा/रही हूँ। कृपया इस विषय पर उचित कार्रवाई कर अवगत कराएँ।",
+                greeting = greeting,
+                body = when {
+                    isLeave -> "$cleaned के कारण मुझे अवकाश प्रदान करने का अनुरोध है। मैं आवश्यक कार्य पहले से पूरा करने का प्रयास करूँगा/करूँगी।"
+                    isApology -> "$cleaned के कारण हुई असुविधा के लिए मुझे खेद है। मैं इसे जल्द से जल्द सुधारने का प्रयास कर रहा/रही हूँ।"
+                    isMeeting -> "$cleaned के संबंध में आपसे चर्चा करने के लिए एक संक्षिप्त मीटिंग रखना चाहता/चाहती हूँ। कृपया अपना उपयुक्त समय बताएँ।"
+                    else -> "मैं यह ईमेल $cleaned के संबंध में लिख रहा/रही हूँ। कृपया इस विषय पर उचित कार्रवाई कर अवगत कराएँ।"
+                },
                 signOff = "सादर,",
                 provider = "local-template"
             )
             else -> EmailDraft(
                 subject = subject,
                 greeting = greeting,
-                body = "I am writing to share an update regarding: $cleaned. Please let me know if you need any additional information or next steps.",
+                body = when {
+                    isLeave -> "I hope you are doing well. I am writing to request leave regarding: $cleaned.\n\nI will ensure any urgent items are covered in advance and will catch up promptly once I am back. Thank you for your understanding."
+                    isApology -> "I sincerely apologize for the inconvenience regarding: $cleaned.\n\nI am taking steps to resolve this right away and will keep you updated on progress. Thank you for your patience."
+                    isMeeting -> "I hope you are having a great week. I would love to connect briefly regarding: $cleaned.\n\nPlease let me know a time that works well for you, and I will share a quick calendar invite."
+                    isThanks -> "Thank you so much for your help with: $cleaned.\n\nI truly appreciate your time and support, and look forward to staying in touch."
+                    else -> "I hope this note finds you well. I am reaching out regarding: $cleaned.\n\nPlease let me know your thoughts or any next steps that would be helpful."
+                },
                 signOff = "Best regards,",
                 provider = "local-template"
             )
@@ -1467,6 +1564,10 @@ class RexxAppViewModel @Inject constructor(
         }
     }
 
+    fun clearAgentStepLogs() {
+        agentRunner.clearStepLogs()
+    }
+
     fun reportCurrentAiReply() {
         viewModelScope.launch {
             val sent = geminiProxyClient.reportAiReply(
@@ -1476,7 +1577,7 @@ class RexxAppViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     lastReplyReported = true,
-                    snackbarMessage = if (sent) "AI reply reported to proxy." else "AI reply flagged locally (deploy Worker to submit remotely)."
+                    snackbarMessage = if (sent) "Thanks — feedback submitted." else "Feedback saved on this device."
                 )
             }
         }
@@ -1493,9 +1594,9 @@ class RexxAppViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     snackbarMessage = if (sent) {
-                        "AI reply reported to proxy."
+                        "Thanks — feedback submitted."
                     } else {
-                        "AI reply flagged locally (deploy Worker to submit remotely)."
+                        "Feedback saved on this device."
                     }
                 )
             }

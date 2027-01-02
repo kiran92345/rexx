@@ -234,7 +234,7 @@ class FirebaseAuthRepository @Inject constructor(
         if (clientId.isEmpty()) {
             Log.e(FirebaseConfigDiagnostics.TAG, "google_signin failed: missing Web Client ID")
             return AuthOutcome.Error(
-                "Missing Google Web Client ID. Re-download google-services.json after enabling Google Sign-In in Firebase Console."
+                "Google sign-in isn't available right now. Please try email sign-in or continue offline."
             )
         }
         return try {
@@ -263,21 +263,21 @@ class FirebaseAuthRepository @Inject constructor(
         } catch (_: NoCredentialException) {
             Log.w(FirebaseConfigDiagnostics.TAG, "google_signin: NoCredentialException")
             AuthOutcome.Error(
-                "No Google account available on this device/emulator. Add a Google account in Settings → Accounts and retry."
+                "No Google account found on this device. Add a Google account in Settings → Accounts and try again."
             )
         } catch (_: GetCredentialProviderConfigurationException) {
             Log.e(FirebaseConfigDiagnostics.TAG, "google_signin: ProviderConfigurationException")
-            AuthOutcome.Error("Google Play Services Credential Provider is unavailable or outdated.")
+            AuthOutcome.Error("Google Play Services is unavailable or outdated. Please update it and try again.")
         } catch (_: GetCredentialUnsupportedException) {
-            AuthOutcome.Error("Credential Manager is not supported on this device.")
+            AuthOutcome.Error("Google sign-in isn't supported on this device. Please use email sign-in.")
         } catch (e: GetCredentialException) {
             Log.e(FirebaseConfigDiagnostics.TAG, "google_signin failed: ${e.type} (${e::class.java.simpleName})")
             crashReporter.recordNonFatal(e, mapOf("module" to "auth", "error_code" to "google_cred"))
-            AuthOutcome.Error("Google sign-in failed (${e.type}). Verify SHA-1/SHA-256 and Web Client ID in Firebase.")
+            AuthOutcome.Error("Google sign-in couldn't be completed. Please try again or use email sign-in.")
         } catch (e: Exception) {
             Log.e(FirebaseConfigDiagnostics.TAG, "google_signin exception: ${e::class.java.simpleName}")
             crashReporter.recordNonFatal(e, mapOf("module" to "auth", "error_code" to "google_unknown"))
-            AuthOutcome.Error("Could not complete Google sign-in (${e::class.java.simpleName}).")
+            AuthOutcome.Error("Could not complete Google sign-in. Please try again.")
         }
     }
 
@@ -304,7 +304,7 @@ class FirebaseAuthRepository @Inject constructor(
         } catch (e: Exception) {
             Log.e(FirebaseConfigDiagnostics.TAG, "google_firebase failed: ${e::class.java.simpleName}")
             crashReporter.recordNonFatal(e, mapOf("module" to "auth", "error_code" to "google_firebase"))
-            AuthOutcome.Error("Firebase rejected the Google token. Check SHA-1/SHA-256 and Google provider status in Firebase Console.")
+            AuthOutcome.Error("Google sign-in couldn't be verified right now. Please try again.")
         }
     }
 

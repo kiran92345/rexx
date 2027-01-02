@@ -251,8 +251,17 @@ fun RexxNavHost(
                 ) {
                     composable<RexxRoute.Splash> {
                         SplashScreen(
+                            isStartupReady = state.isStartupReady,
                             onFinished = {
-                                val next = if (state.isSignedIn) RexxRoute.Home else RexxRoute.Onboarding
+                                val next = when (
+                                    com.rexx.agent.ui.resolveStartupDestination(
+                                        isSignedIn = state.isSignedIn,
+                                        onboardingCompleted = state.onboardingCompleted
+                                    )
+                                ) {
+                                    com.rexx.agent.ui.StartupDestination.HOME -> RexxRoute.Home
+                                    com.rexx.agent.ui.StartupDestination.ONBOARDING -> RexxRoute.Onboarding
+                                }
                                 navController.navigate(next) {
                                     popUpTo(RexxRoute.Splash) { inclusive = true }
                                 }
@@ -268,6 +277,15 @@ fun RexxNavHost(
 
                     composable<RexxRoute.SignIn> {
                         val activity = LocalContext.current as? android.app.Activity
+                        val hasGrantedMic = state.permissions.any {
+                            it.kind == com.rexx.agent.core.model.PermissionKind.MICROPHONE && it.granted
+                        }
+                        val navigateAfterAuth = {
+                            val target = if (hasGrantedMic) RexxRoute.Home else RexxRoute.PermissionsWizard
+                            navController.navigate(target) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        }
                         SignInScreen(
                             backendStatus = state.cloudBackendStatus,
                             isBusy = state.authBusy,
@@ -275,28 +293,29 @@ fun RexxNavHost(
                             onClearError = viewModel::clearAuthError,
                             onSignInEmail = { email, password ->
                                 viewModel.signInWithEmail(email, password) {
-                                    navController.navigate(RexxRoute.PermissionsWizard) {
-                                        popUpTo(RexxRoute.Onboarding) { inclusive = true }
-                                    }
+                                    navigateAfterAuth()
                                 }
                             },
                             onSignInGoogle = {
                                 if (activity != null) {
                                     viewModel.signInWithGoogle(activity) {
-                                        navController.navigate(RexxRoute.PermissionsWizard) {
-                                            popUpTo(RexxRoute.Onboarding) { inclusive = true }
-                                        }
+                                        navigateAfterAuth()
                                     }
                                 }
                             },
                             onContinueOffline = {
-                                navController.navigate(RexxRoute.PermissionsWizard) {
-                                    popUpTo(RexxRoute.Onboarding) { inclusive = true }
-                                }
+                                viewModel.completeOnboarding()
+                                navigateAfterAuth()
                             },
                             onGoToSignUp = { navController.navigate(RexxRoute.SignUp) },
                             onGoToForgot = { navController.navigate(RexxRoute.ForgotPassword) },
-                            onBack = { navController.popBackStack() }
+                            onBack = {
+                                if (!navController.popBackStack()) {
+                                    navController.navigate(RexxRoute.Onboarding) {
+                                        popUpTo(0) { inclusive = true }
+                                    }
+                                }
+                            }
                         )
                     }
 
@@ -310,7 +329,10 @@ fun RexxNavHost(
                                     navController.navigate(RexxRoute.EmailVerification)
                                 }
                             },
-                            onBack = { navController.popBackStack() }
+                            onBack = {
+                                viewModel.clearAuthError()
+                                navController.popBackStack()
+                            }
                         )
                     }
 
@@ -318,8 +340,12 @@ fun RexxNavHost(
                         ForgotPasswordScreen(
                             isBusy = state.authBusy,
                             authError = state.authError,
+                            onClearError = viewModel::clearAuthError,
                             onSentReset = viewModel::sendPasswordReset,
-                            onBack = { navController.popBackStack() }
+                            onBack = {
+                                viewModel.clearAuthError()
+                                navController.popBackStack()
+                            }
                         )
                     }
 
@@ -329,15 +355,17 @@ fun RexxNavHost(
                             isVerified = state.isEmailVerified,
                             onCheckVerified = {
                                 viewModel.checkEmailVerification {
+                                    viewModel.completeOnboarding()
                                     navController.navigate(RexxRoute.PermissionsWizard) {
-                                        popUpTo(RexxRoute.Onboarding) { inclusive = true }
+                                        popUpTo(0) { inclusive = true }
                                     }
                                 }
                             },
                             onResendEmail = viewModel::resendEmailVerification,
                             onContinue = {
+                                viewModel.completeOnboarding()
                                 navController.navigate(RexxRoute.PermissionsWizard) {
-                                    popUpTo(RexxRoute.Onboarding) { inclusive = true }
+                                    popUpTo(0) { inclusive = true }
                                 }
                             },
                             onBack = { navController.popBackStack() }
@@ -374,6 +402,7 @@ fun RexxNavHost(
                                 }
                             },
                             onContinueToHome = {
+                                viewModel.completeOnboarding()
                                 navController.navigate(RexxRoute.Home) {
                                     popUpTo(RexxRoute.PermissionsWizard) { inclusive = true }
                                 }
@@ -403,9 +432,11 @@ fun RexxNavHost(
                             onSelectContact = viewModel::selectDisambiguatedContact,
                             onRexStop = viewModel::rexStop,
                             onReportAiReply = viewModel::reportCurrentAiReply,
+                            onSelectLanguage = viewModel::setLanguage,
                             onOpenEmailDraft = viewModel::openPendingEmailInMailApp,
                             onSendEmailDraft = viewModel::confirmSendPendingEmail,
                             onDismissEmailDraft = viewModel::dismissPendingEmailDraft,
+                            onClearAgentLogs = viewModel::clearAgentStepLogs,
                             onOpenCommands = {
                                 navController.navigate(RexxRoute.CommandLibrary) {
                                     popUpTo<RexxRoute.Home> { saveState = true }
@@ -449,7 +480,16 @@ fun RexxNavHost(
                             defaultLanguage = state.settings.primaryLanguage,
                             onUpsertRoutine = viewModel::upsertRoutine,
                             onToggleRoutine = viewModel::toggleRoutineEnabled,
-                            onDeleteRoutine = viewModel::deleteRoutine
+                            onDeleteRoutine = viewModel::deleteRoutine,
+                            onRunRoutine = { phrase ->
+                                viewModel.executeOrListen(phrase)
+                                navController.navigate(RexxRoute.Home) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                }
+                            }
                         )
                     }
 
@@ -478,6 +518,8 @@ fun RexxNavHost(
                             lowEndFallbackActive = state.lowEndFallbackActive,
                             backendHealthSummary = state.backendHealthSummary,
                             isDefaultAssistant = state.isDefaultAssistant,
+                            isSignedIn = state.isSignedIn,
+                            userEmail = state.userEmail,
                             onSelectActivation = viewModel::setActivationMode,
                             onSelectLanguage = viewModel::setLanguage,
                             onSpeechRateChange = viewModel::setSpeechRate,
@@ -487,6 +529,10 @@ fun RexxNavHost(
                             onSelectQuality = viewModel::setVisualQualityMode,
                             onManualCityChange = viewModel::setManualCity,
                             onRefreshBackendHealth = viewModel::refreshBackendHealth,
+                            onOpenSignIn = {
+                                viewModel.clearAuthError()
+                                navController.navigate(RexxRoute.SignIn)
+                            },
                             onOpenDefaultAssistant = {
                                 runCatching { assistantRoleLauncher.launch(viewModel.getDefaultAssistantIntent()) }
                                     .onFailure { viewModel.showMessage("Open Android Settings → Apps → Default apps → Digital assistant app → REXX.") }
@@ -595,6 +641,7 @@ fun RexxNavHost(
 
                     composable<RexxRoute.HelpAbout> {
                         HelpAboutScreen(
+                            autonomousAgentEnabled = state.autonomousAgentEnabled,
                             onSubmitFeedback = { feedbackText ->
                                 val report = "REXX Feedback (${state.flavorLabel}, Android ${android.os.Build.VERSION.RELEASE}):\n\n$feedbackText"
                                 val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -602,11 +649,12 @@ fun RexxNavHost(
                                     putExtra(android.content.Intent.EXTRA_SUBJECT, "REXX App Feedback")
                                     putExtra(android.content.Intent.EXTRA_TEXT, report)
                                 }
-                                runCatching {
+                                val opened = runCatching {
                                     context.startActivity(android.content.Intent.createChooser(share, "Send REXX feedback"))
                                 }.onFailure {
                                     viewModel.showMessage("No email or sharing app available to send feedback.")
-                                }
+                                }.isSuccess
+                                opened
                             },
                             onBack = { navController.popBackStack() }
                         )
@@ -619,6 +667,7 @@ fun RexxNavHost(
     state.pendingDisclosure?.let { kind ->
         ProminentDisclosureDialog(
             kind = kind,
+            autonomousAgentEnabled = state.autonomousAgentEnabled,
             onAccept = {
                 viewModel.acceptDisclosure(kind)
                 viewModel.getSpecialAccessIntent(kind, context.packageName)?.let { intent ->

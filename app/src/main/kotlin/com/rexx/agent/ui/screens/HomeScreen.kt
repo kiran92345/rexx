@@ -40,25 +40,31 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -79,6 +86,7 @@ import com.rexx.agent.core.designsystem.components.RexxOrb
 import com.rexx.agent.core.designsystem.theme.RexxColors
 import com.rexx.agent.core.designsystem.theme.RexxThemeDefaults
 import com.rexx.agent.core.i18n.R as I18nR
+import com.rexx.agent.core.model.AppLanguage
 import com.rexx.agent.core.model.AssistantState
 import com.rexx.agent.core.model.CommandCatalog
 import com.rexx.agent.core.model.CommandCategory
@@ -104,15 +112,19 @@ fun HomeScreen(
     onSelectContact: (ContactCandidate) -> Unit,
     onRexStop: () -> Unit,
     onReportAiReply: () -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit = {},
     onOpenEmailDraft: () -> Unit = {},
     onSendEmailDraft: () -> Unit = {},
     onDismissEmailDraft: () -> Unit = {},
+    onClearAgentLogs: () -> Unit = {},
     onOpenCommands: () -> Unit = {},
     onOpenPermissions: () -> Unit
 ) {
     val ext = RexxThemeDefaults.colors
     val rich = RexxThemeDefaults.motion.useRichEffects
     val lang = state.settings.primaryLanguage
+    val context = LocalContext.current
+    var showLanguagePicker by remember { mutableStateOf(false) }
 
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -213,7 +225,10 @@ fun HomeScreen(
                         Surface(
                             shape = CircleShape,
                             color = subtleGlass,
-                            modifier = Modifier.border(0.5.dp, ext.hairline, CircleShape)
+                            modifier = Modifier
+                                .border(0.5.dp, ext.hairline, CircleShape)
+                                .clip(CircleShape)
+                                .clickable { showLanguagePicker = true }
                         ) {
                             Text(
                                 text = lang.nativeName,
@@ -342,18 +357,47 @@ fun HomeScreen(
                             }
                         }
                     }
-                    if (fromAi) {
-                        TextButton(
-                            onClick = onReportAiReply,
-                            enabled = !state.lastReplyReported
+                    val showRetry = state.assistantState == AssistantState.ERROR && state.lastCommandPhrase.isNotBlank()
+                    val showCopy = fromAi && reply.isNotBlank()
+                    if (fromAi || showRetry || showCopy) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                if (state.lastReplyReported) "Reported"
-                                else stringResource(I18nR.string.action_report_ai),
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                            if (showRetry) {
+                                TextButton(onClick = { onQuickPhrase(state.lastCommandPhrase) }) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Retry", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                            if (showCopy) {
+                                TextButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("REXX reply", reply))
+                                        android.widget.Toast.makeText(context, "Reply copied", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Copy", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                            if (fromAi) {
+                                TextButton(
+                                    onClick = onReportAiReply,
+                                    enabled = !state.lastReplyReported
+                                ) {
+                                    Icon(Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        if (state.lastReplyReported) "Reported"
+                                        else stringResource(I18nR.string.action_report_ai),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -396,7 +440,7 @@ fun HomeScreen(
                         }
                         if (!state.autonomousAgentEnabled) {
                             Text(
-                                "Play build: review and tap Send inside your mail app.",
+                                "Review and tap Send inside your mail app.",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = ext.textSecondary
                             )
@@ -412,14 +456,34 @@ fun HomeScreen(
                     containerColor = ext.surfaceGlass,
                     accentRim = ext.hairline
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Agent activity", style = MaterialTheme.typography.titleMedium)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Agent activity", style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = onClearAgentLogs) {
+                                Text("Clear", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                         state.agentStepLogs.forEach { step ->
-                            Text(
-                                text = "${step.stepIndex}. [${if (step.succeeded) "OK" else "STOP"}] ${step.actionDescription}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (step.succeeded) ext.accentSuccess else MaterialTheme.colorScheme.error
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (step.succeeded) ext.accentSuccess else MaterialTheme.colorScheme.error)
+                                )
+                                Text(
+                                    text = step.actionDescription,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (step.succeeded) ext.textSecondary else MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                     }
                 }
@@ -427,49 +491,18 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(26.dp))
 
-            // Icon-equipped contextual quick prompt pills
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                contentPadding = PaddingValues(horizontal = 2.dp)
-            ) {
-                items(CommandCatalog.commandExamples.take(4), key = { it.id }) { cmd ->
-                    val phrase = cmd.phrases[lang].orEmpty()
-                    val chipIcon = remember(cmd.category, cmd.title) { suggestionIconFor(cmd.category, cmd.title) }
-                    Surface(
-                        shape = CircleShape,
-                        color = subtleGlass,
-                        modifier = Modifier
-                            .border(0.75.dp, ext.hairline, CircleShape)
-                            .clip(CircleShape)
-                            .clickable { onQuickPhrase(phrase) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = chipIcon,
-                                contentDescription = null,
-                                tint = ext.textSecondary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = phrase,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.90f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
+            // Voice-only guidance text (no tappable command buttons).
+            Text(
+                text = "Voice only • Try saying “Write an email…” or “Open YouTube”",
+                style = MaterialTheme.typography.labelMedium,
+                color = ext.textSecondary.copy(alpha = 0.78f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Floating Frosted Voice Action Capsule
+            // Floating Frosted Voice Action Capsule (pure voice: Speak + Stop)
             val pttContainer = if (state.assistantState == AssistantState.LISTENING) {
                 RexxColors.AuroraMint
             } else {
@@ -501,21 +534,6 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    IconButton(
-                        onClick = onOpenCommands,
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(subtleGlass)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GridView,
-                            contentDescription = "Commands",
-                            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.86f),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
                     Surface(
                         shape = CircleShape,
                         color = pttContainer,
@@ -582,6 +600,53 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
         }
+    }
+
+    if (showLanguagePicker) {
+        AlertDialog(
+            onDismissRequest = { showLanguagePicker = false },
+            title = { Text("Choose language") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    AppLanguage.entries.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onSelectLanguage(option)
+                                    showLanguagePicker = false
+                                }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = option == lang,
+                                onClick = {
+                                    onSelectLanguage(option)
+                                    showLanguagePicker = false
+                                }
+                            )
+                            Column {
+                                Text(option.nativeName, style = MaterialTheme.typography.bodyLarge)
+                                if (option.englishName != option.nativeName) {
+                                    Text(
+                                        option.englishName,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = ext.textSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguagePicker = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
 

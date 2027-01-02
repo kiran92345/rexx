@@ -77,8 +77,8 @@ fun OnboardingScreen(
             Spacer(modifier = Modifier.height(12.dp))
             FeatureHighlightCard(
                 icon = Icons.Rounded.Mic,
-                title = "Fast cloud voice & smart fallback",
-                body = "On-device wake word keeps audio private; spoken commands transcribe via Gemini with Groq Whisper fallback."
+                title = "Fast, private voice",
+                body = "On-device wake word keeps audio private and transcribes spoken commands quickly without storing recordings."
             )
             Spacer(modifier = Modifier.height(12.dp))
             FeatureHighlightCard(

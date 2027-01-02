@@ -143,7 +143,8 @@ class Phase4WakeAndPopupTest {
         assertEquals(AssistantState.LISTENING, snap.assistantState)
         assertEquals(0.72f, snap.amplitude, 0.001f)
         assertTrue(snap.followUpActive)
-        assertEquals(96, FloatingButtonService.BUBBLE_SIZE_DP)
+        assertEquals(64, FloatingButtonService.BUBBLE_SIZE_DP)
+        assertEquals(10f, FloatingButtonService.TARGET_DIAMETER_MM, 0.01f)
     }
 
     @Test

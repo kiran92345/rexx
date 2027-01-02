@@ -93,10 +93,10 @@ class SafeCommandExecutor @Inject constructor(
         RexxCommand.ClearHistory -> ExecutionOutcome.Spoken("Please confirm to clear your on-device history.")
         RexxCommand.RepeatLastCommand -> ExecutionOutcome.Spoken("Repeating last command.")
         is RexxCommand.SystemNav -> ExecutionOutcome.DeferredToPhase4(
-            "Screen navigation (${command.action.name.lowercase()}) uses optional Accessibility access — coming in Phase 4."
+            "Screen navigation (${command.action.name.lowercase()}) needs Accessibility access. Enable it in Permissions."
         )
         RexxCommand.ReadNotifications -> ExecutionOutcome.DeferredToPhase4(
-            "Reading notifications aloud uses opt-in Notification Access — coming in Phase 4."
+            "Reading notifications aloud needs Notification Access. Enable it in Permissions."
         )
         is RexxCommand.Unknown -> ExecutionOutcome.FallbackToAi(command.rawText)
     }

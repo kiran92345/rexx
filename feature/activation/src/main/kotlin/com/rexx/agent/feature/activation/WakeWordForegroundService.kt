@@ -153,6 +153,10 @@ class WakeWordForegroundService : Service() {
     }
 
     private fun launchAppForVoiceCapture() {
+        // Prefer popping up the compact ~1 cm 3D floating sphere directly above whatever app is open.
+        if (FloatingButtonService.showPopup(this)) {
+            return
+        }
         val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(EXTRA_START_VOICE_IMMEDIATELY, true)
