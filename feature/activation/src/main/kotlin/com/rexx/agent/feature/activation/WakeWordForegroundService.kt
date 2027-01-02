@@ -36,6 +36,7 @@ class WakeWordForegroundService : Service() {
     private lateinit var audioManager: AudioManager
     private var recordingCallback: AudioManager.AudioRecordingCallback? = null
     @Volatile private var isPaused = false
+    @Volatile private var wakeWordSessionId: Int = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -50,24 +51,42 @@ class WakeWordForegroundService : Service() {
             return START_NOT_STICKY
         }
 
-        val notification = buildNotification("Checking wake word availability…")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ServiceCompat.startForeground(
-                this,
-                NOTIFICATION_ID,
-                notification,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                } else {
-                    0
-                }
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
-
         val featureFlag = intent?.getBooleanExtra(EXTRA_FEATURE_FLAG_ENABLED, FeatureFlags().wakeWordEnabled)
             ?: FeatureFlags().wakeWordEnabled
+        val hasMic = ContextCompat.checkSelfPermission(
+            this,
+            android.Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasMic) {
+            postNonForegroundStatus("Grant Microphone permission to enable Hey Rex wake word.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        val notification = buildNotification("Checking wake word availability…")
+        val startedForeground = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIFICATION_ID,
+                    notification,
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                    } else {
+                        0
+                    }
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        }.isSuccess
+
+        if (!startedForeground) {
+            postNonForegroundStatus("Open REXX to resume Hey Rex wake word listening.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         evaluateAndApply(featureFlag)
         return START_NOT_STICKY
     }
@@ -80,7 +99,9 @@ class WakeWordForegroundService : Service() {
         val inCall = audioManager.mode == AudioManager.MODE_IN_CALL ||
             audioManager.mode == AudioManager.MODE_IN_COMMUNICATION ||
             audioManager.mode == AudioManager.MODE_RINGTONE
-        val otherMic = audioManager.activeRecordingConfigurations.isNotEmpty()
+        val otherMic = audioManager.activeRecordingConfigurations.any { cfg ->
+            cfg.clientAudioSessionId != wakeWordSessionId
+        }
 
         when (val decision = WakeWordGate.evaluate(
             WakeWordGateInput(
@@ -98,7 +119,7 @@ class WakeWordForegroundService : Service() {
                     onWakeWordDetected = { launchAppForVoiceCapture() },
                     onError = { msg ->
                         updateNotification(msg)
-                        stopEverything()
+                        stopEverything(keepNotification = true)
                     }
                 )
             }
@@ -109,7 +130,7 @@ class WakeWordForegroundService : Service() {
             }
             is WakeWordGateDecision.Disallow -> {
                 updateNotification(decision.reason)
-                stopEverything()
+                stopEverything(keepNotification = true)
             }
         }
     }
@@ -117,7 +138,10 @@ class WakeWordForegroundService : Service() {
     private fun registerAudioGuard() {
         val cb = object : AudioManager.AudioRecordingCallback() {
             override fun onRecordingConfigChanged(configs: List<AudioRecordingConfiguration>) {
-                if (configs.isNotEmpty() && !isPaused) {
+                val otherAppRecording = configs.any { cfg ->
+                    cfg.clientAudioSessionId != wakeWordSessionId
+                }
+                if (otherAppRecording && !isPaused) {
                     isPaused = true
                     wakeWordEngine.stop()
                     updateNotification("Paused while another app is using the microphone.")
@@ -129,6 +153,10 @@ class WakeWordForegroundService : Service() {
     }
 
     private fun launchAppForVoiceCapture() {
+        // Prefer popping up the compact ~1 cm 3D floating sphere directly above whatever app is open.
+        if (FloatingButtonService.showPopup(this)) {
+            return
+        }
         val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(EXTRA_START_VOICE_IMMEDIATELY, true)
@@ -138,10 +166,23 @@ class WakeWordForegroundService : Service() {
         }
     }
 
-    private fun stopEverything() {
+    private fun stopEverything(keepNotification: Boolean = false) {
         wakeWordEngine.stop()
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        val mode = if (keepNotification) {
+            ServiceCompat.STOP_FOREGROUND_DETACH
+        } else {
+            ServiceCompat.STOP_FOREGROUND_REMOVE
+        }
+        ServiceCompat.stopForeground(this, mode)
         stopSelf()
+    }
+
+    private fun postNonForegroundStatus(statusText: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIFICATION_ID, buildNotification(statusText))
     }
 
     private fun updateNotification(statusText: String) {

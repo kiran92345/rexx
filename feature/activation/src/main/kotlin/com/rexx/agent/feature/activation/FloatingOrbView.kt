@@ -18,12 +18,12 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Hardware-accelerated ~96dp (~1.5 cm) circular orb view used by both
+ * Hardware-accelerated ~64dp (~1.0 cm) 3D glass-sphere orb view used by both
  * [FloatingButtonService] and [RexxVoiceInteractionSession].
  *
- * Shows all 6 [AssistantState]s with live voice-amplitude waves in LISTENING
- * and radiating reply pulse waves in SPEAKING. Uses Black / Orange / Red /
- * Electric Blue / White palette aligned with REXX v2.
+ * Shows all 6 [AssistantState]s with live voice-amplitude waves in LISTENING,
+ * radiating reply pulse waves in SPEAKING, a 3D specular highlight, Fresnel glass rim,
+ * and a springy 3D pop-in animation when invoked over any app.
  */
 class FloatingOrbView @JvmOverloads constructor(
     context: Context,
@@ -38,6 +38,8 @@ class FloatingOrbView @JvmOverloads constructor(
     private var followUpActive: Boolean = false
 
     private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val specularPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -57,6 +59,8 @@ class FloatingOrbView @JvmOverloads constructor(
     private var lastH = 0
     private var idleGradient: Shader? = null
     private var activeGradient: Shader? = null
+    private var specularGradient: Shader? = null
+    private var shadowGradient: Shader? = null
     private var thinkingSweep: Shader? = null
 
     private val animator: ValueAnimator = ValueAnimator.ofFloat(0f, (2f * PI).toFloat()).apply {
@@ -76,6 +80,29 @@ class FloatingOrbView @JvmOverloads constructor(
 
     init {
         setLayerType(LAYER_TYPE_HARDWARE, null)
+        cameraDistance = 8_000f * resources.displayMetrics.density
+    }
+
+    /**
+     * Plays a tactile 3D pop-in spring animation (scale + perspective X-tilt + elevation)
+     * whenever "Hey Rex" or the assistant gesture invokes the ~1 cm floating orb.
+     */
+    fun playPopIn3D() {
+        animate().cancel()
+        alpha = 0f
+        scaleX = 0.32f
+        scaleY = 0.32f
+        rotationX = 28f
+        translationZ = 0f
+        animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .rotationX(0f)
+            .translationZ(18f * resources.displayMetrics.density)
+            .setDuration(420L)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.85f))
+            .start()
     }
 
     fun applySnapshot(snapshot: FloatingOrbSnapshot) {
@@ -107,9 +134,11 @@ class FloatingOrbView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         updateAnimatorForState()
+        playPopIn3D()
     }
 
     override fun onDetachedFromWindow() {
+        animate().cancel()
         animator.cancel()
         super.onDetachedFromWindow()
     }
@@ -132,34 +161,63 @@ class FloatingOrbView @JvmOverloads constructor(
             cy - radius * 0.25f,
             radius * 1.35f,
             intArrayOf(
-                Color.parseColor("#FF2A140A"),
-                Color.parseColor("#FF101014"),
-                Color.parseColor("#FF050507")
+                Color.parseColor("#FF1C2B54"),
+                Color.parseColor("#FF0B0E1D"),
+                Color.parseColor("#FF030305")
             ),
             floatArrayOf(0f, 0.65f, 1f),
             Shader.TileMode.CLAMP
         )
 
         val primaryColor = when (currentState) {
-            AssistantState.IDLE -> Color.parseColor("#FFFF6A1A")
-            AssistantState.LISTENING -> Color.parseColor("#FFFF2B4A")
-            AssistantState.THINKING -> Color.parseColor("#FF1E90FF")
-            AssistantState.SPEAKING -> Color.parseColor("#FFFF7A26")
-            AssistantState.SUCCESS -> Color.parseColor("#FFFF9E2C")
-            AssistantState.ERROR -> Color.parseColor("#FFFF2436")
+            AssistantState.IDLE -> Color.parseColor("#FF4F7CFF")
+            AssistantState.LISTENING -> Color.parseColor("#FF22D3EE")
+            AssistantState.THINKING -> Color.parseColor("#FFA855F7")
+            AssistantState.SPEAKING -> Color.parseColor("#FF7DD3FC")
+            AssistantState.SUCCESS -> Color.parseColor("#FF34D399")
+            AssistantState.ERROR -> Color.parseColor("#FFFB7185")
         }
         val innerColor = when (currentState) {
-            AssistantState.THINKING -> Color.parseColor("#FF0B254D")
-            AssistantState.LISTENING, AssistantState.ERROR -> Color.parseColor("#FF3B0912")
-            else -> Color.parseColor("#FF3A1806")
+            AssistantState.THINKING -> Color.parseColor("#FF2D1247")
+            AssistantState.LISTENING -> Color.parseColor("#FF062C38")
+            AssistantState.SPEAKING -> Color.parseColor("#FF1D1B4B")
+            AssistantState.SUCCESS -> Color.parseColor("#FF062C22")
+            AssistantState.ERROR -> Color.parseColor("#FF3A0C18")
+            else -> Color.parseColor("#FF1A1740")
         }
 
         activeGradient = RadialGradient(
             cx - radius * 0.22f,
             cy - radius * 0.22f,
             radius * 1.3f,
-            intArrayOf(primaryColor, innerColor, Color.parseColor("#FF070709")),
-            floatArrayOf(0f, 0.48f, 1f),
+            intArrayOf(primaryColor, innerColor, Color.parseColor("#FF030305")),
+            floatArrayOf(0f, 0.50f, 1f),
+            Shader.TileMode.CLAMP
+        )
+
+        specularGradient = RadialGradient(
+            cx - radius * 0.34f,
+            cy - radius * 0.38f,
+            radius * 0.62f,
+            intArrayOf(
+                Color.argb(175, 255, 255, 255),
+                Color.argb(65, 214, 238, 255),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.42f, 1f),
+            Shader.TileMode.CLAMP
+        )
+
+        shadowGradient = RadialGradient(
+            cx,
+            cy + radius * 0.92f,
+            radius * 0.85f,
+            intArrayOf(
+                Color.argb(110, 0, 0, 0),
+                Color.argb(40, 0, 0, 0),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.52f, 1f),
             Shader.TileMode.CLAMP
         )
 
@@ -168,11 +226,12 @@ class FloatingOrbView @JvmOverloads constructor(
             cy,
             intArrayOf(
                 Color.TRANSPARENT,
-                Color.parseColor("#FF1E90FF"),
-                Color.parseColor("#FF78C8FF"),
+                Color.parseColor("#FFA855F7"),
+                Color.parseColor("#FFEC4899"),
+                Color.parseColor("#FF60A5FA"),
                 Color.TRANSPARENT
             ),
-            floatArrayOf(0f, 0.35f, 0.55f, 1f)
+            floatArrayOf(0f, 0.28f, 0.52f, 0.76f, 1f)
         )
     }
 
@@ -203,7 +262,7 @@ class FloatingOrbView @JvmOverloads constructor(
             AssistantState.IDLE -> {
                 val pulseR = baseRadius * (1.06f + 0.04f * breathe)
                 wavePaint.shader = null
-                wavePaint.color = Color.argb((70 + 35 * breathe).toInt(), 255, 106, 26)
+                wavePaint.color = Color.argb((72 + 34 * breathe).toInt(), 79, 124, 255)
                 wavePaint.strokeWidth = 2f * density
                 canvas.drawCircle(cx, cy, pulseR, wavePaint)
             }
@@ -213,9 +272,9 @@ class FloatingOrbView @JvmOverloads constructor(
                 for (i in 0..1) {
                     val ringProgress = ((phase / (2f * PI.toFloat())) + i * 0.5f) % 1f
                     val ringR = baseRadius * (1.0f + ringProgress * (0.30f + amp * 0.24f))
-                    val alpha = ((1f - ringProgress) * (150 + 100 * amp)).toInt().coerceIn(0, 255)
+                    val alpha = ((1f - ringProgress) * (145 + 95 * amp)).toInt().coerceIn(0, 255)
                     wavePaint.shader = null
-                    wavePaint.color = Color.argb(alpha, 255, 43, 74)
+                    wavePaint.color = Color.argb(alpha, 34, 211, 238)
                     wavePaint.strokeWidth = (2.4f + amp * 2.2f) * density
                     canvas.drawCircle(cx, cy, ringR, wavePaint)
                 }
@@ -235,9 +294,9 @@ class FloatingOrbView @JvmOverloads constructor(
                 for (i in 0..2) {
                     val p = ((phase / (2f * PI.toFloat())) + i * 0.33f) % 1f
                     val r = baseRadius * (1.02f + p * 0.36f)
-                    val a = ((1f - p) * 165).toInt().coerceIn(0, 255)
+                    val a = ((1f - p) * 160).toInt().coerceIn(0, 255)
                     wavePaint.shader = null
-                    wavePaint.color = Color.argb(a, 255, 138, 56)
+                    wavePaint.color = Color.argb(a, 125, 211, 252)
                     wavePaint.strokeWidth = 2.2f * density
                     canvas.drawCircle(cx, cy, r, wavePaint)
                 }
@@ -245,20 +304,24 @@ class FloatingOrbView @JvmOverloads constructor(
             AssistantState.SUCCESS -> {
                 val glowR = baseRadius * (1.14f + 0.05f * breathe)
                 wavePaint.shader = null
-                wavePaint.color = Color.argb(180, 255, 158, 44)
+                wavePaint.color = Color.argb(180, 52, 211, 153)
                 wavePaint.strokeWidth = 3f * density
                 canvas.drawCircle(cx, cy, glowR, wavePaint)
             }
             AssistantState.ERROR -> {
                 val errR = baseRadius * (1.12f + 0.06f * breathe)
                 wavePaint.shader = null
-                wavePaint.color = Color.argb(210, 255, 36, 54)
+                wavePaint.color = Color.argb(200, 251, 113, 133)
                 wavePaint.strokeWidth = 3.2f * density
                 canvas.drawCircle(cx, cy, errR, wavePaint)
             }
         }
 
-        // 2. Dark 3D sphere body
+        // 2. Soft 3D drop shadow beneath the floating sphere
+        shadowPaint.shader = shadowGradient
+        canvas.drawCircle(cx, cy + baseRadius * 0.20f, baseRadius * 1.15f, shadowPaint)
+
+        // 3. Obsidian 3D sphere body
         val coreScale = when (currentState) {
             AssistantState.LISTENING -> 1f + smoothedAmplitude * 0.08f
             AssistantState.SPEAKING -> 1f + 0.04f * breathe
@@ -268,20 +331,24 @@ class FloatingOrbView @JvmOverloads constructor(
         corePaint.shader = if (currentState == AssistantState.IDLE) idleGradient else activeGradient
         canvas.drawCircle(cx, cy, bodyRadius, corePaint)
 
-        // 3. Rim highlight
+        // 4. 3D glass specular highlight (upper-left key light)
+        specularPaint.shader = specularGradient
+        canvas.drawCircle(cx, cy, bodyRadius * 0.96f, specularPaint)
+
+        // 5. Fresnel rim highlight
         rimPaint.shader = null
         rimPaint.strokeWidth = 2f * density
         rimPaint.color = when (currentState) {
-            AssistantState.IDLE -> if (followUpActive) Color.parseColor("#FFFF9E2C") else Color.parseColor("#CCFF6A1A")
-            AssistantState.LISTENING -> Color.parseColor("#FFFF3B5C")
-            AssistantState.THINKING -> Color.parseColor("#FF4FA8FF")
-            AssistantState.SPEAKING -> Color.parseColor("#FFFF8A38")
-            AssistantState.SUCCESS -> Color.parseColor("#FFFFC04D")
-            AssistantState.ERROR -> Color.parseColor("#FFFF2B4A")
+            AssistantState.IDLE -> if (followUpActive) Color.parseColor("#FF22D3EE") else Color.parseColor("#CC8B5CF6")
+            AssistantState.LISTENING -> Color.parseColor("#FF22D3EE")
+            AssistantState.THINKING -> Color.parseColor("#FFC084FC")
+            AssistantState.SPEAKING -> Color.parseColor("#FF7DD3FC")
+            AssistantState.SUCCESS -> Color.parseColor("#FF34D399")
+            AssistantState.ERROR -> Color.parseColor("#FFFB7185")
         }
         canvas.drawCircle(cx, cy, bodyRadius, rimPaint)
 
-        // 4. Center waveform bars / state icon inside the orb
+        // 6. Center waveform bars / state icon inside the orb
         drawCenterGlyph(canvas, cx, cy, bodyRadius, density)
 
         canvas.restore()

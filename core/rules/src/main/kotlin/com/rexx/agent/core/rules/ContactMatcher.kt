@@ -34,31 +34,39 @@ object ContactMatcher {
         setOf("arjun", "అర్జున్", "अर्जुन", "ಅರ್ಜುನ್", "അർജുൻ", "அர்ஜுன்")
     )
 
-    // Telugu/Hindi/Tamil dative/possessive suffixes stripped when matching names.
+    // Telugu/Hindi/Kannada/Malayalam/Tamil dative/possessive suffixes (longest first).
     private val trailingSuffixes = listOf(
-        "కు", "కి", "ని", "తో", "को", "से", "ಗೆ", "ಕ್ಕೆ", "ക്ക്", "നെ", "க்கு", "ஐ"
+        "வுக்கு", "க்கு", "ನಿಗೆ", "ಕ್ಕೆ", "ക്ക്", "కు", "కి", "ని", "తో", "को", "से", "ಗೆ", "യെ", "നെ", "ஐ"
     )
 
-    fun normalizeQuery(raw: String): String {
-        var cleaned = raw.trim().lowercase()
+    fun normalizeQuery(raw: String): String = normalizeText(raw, stripSuffix = true)
+
+    private fun normalizeText(raw: String, stripSuffix: Boolean): String {
+        var cleaned = raw.replace("\u200C", "").replace("\u200D", "")
+            .trim().lowercase()
             .replace(Regex("[^\\p{L}\\p{M}\\p{N}\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-        for (suffix in trailingSuffixes) {
-            if (cleaned.length > suffix.length + 1 && cleaned.endsWith(suffix)) {
-                cleaned = cleaned.removeSuffix(suffix).trim()
-                break
+        if (stripSuffix) {
+            for (suffix in trailingSuffixes) {
+                if (cleaned.length > suffix.length + 1 && cleaned.endsWith(suffix)) {
+                    cleaned = cleaned.removeSuffix(suffix).trim()
+                    break
+                }
             }
         }
         return cleaned
     }
 
-    private fun canonicalForms(name: String): Set<String> {
-        val norm = normalizeQuery(name)
-        val group = scriptAliasGroups.firstOrNull { g ->
-            g.any { alias -> alias == norm || norm.contains(alias) }
+    private fun canonicalForms(norm: String): Set<String> {
+        val tokens = norm.split(" ").filter { it.isNotBlank() }
+        val forms = mutableSetOf(norm)
+        for (group in scriptAliasGroups) {
+            if (norm in group || tokens.any { it in group }) {
+                forms.addAll(group)
+            }
         }
-        return if (group != null) group + norm else setOf(norm)
+        return forms
     }
 
     fun match(query: String, contacts: List<ContactCandidate>): ContactMatchResult {
@@ -67,15 +75,16 @@ object ContactMatcher {
         val qForms = canonicalForms(qNorm)
 
         val scored = contacts.map { candidate ->
-            val cNorm = normalizeQuery(candidate.displayName)
+            val cNorm = normalizeText(candidate.displayName, stripSuffix = false)
+            val cTokens = cNorm.split(" ").filter { it.isNotBlank() }
             val cForms = canonicalForms(cNorm)
+            val sharedAlias = qForms.intersect(cForms).isNotEmpty()
             val score = when {
                 cNorm == qNorm -> 1.0
-                qForms.intersect(cForms).isNotEmpty() &&
-                    (cNorm.length <= qNorm.length + 4 || scriptAliasGroups.any { cNorm in it && qNorm in it }) -> 0.94
-                cNorm.startsWith(qNorm) || cNorm.split(" ").any { it == qNorm } -> 0.85
-                cNorm.contains(qNorm) -> 0.72
-                qForms.any { qf -> cForms.any { cf -> cf.contains(qf) } } -> 0.70
+                sharedAlias && (cNorm.length <= qNorm.length + 4 || scriptAliasGroups.any { cNorm in it && qNorm in it }) -> 0.94
+                cNorm.startsWith(qNorm) || cTokens.any { it == qNorm } -> 0.85
+                sharedAlias -> 0.82
+                cTokens.any { it.startsWith(qNorm) } && qNorm.length >= 3 -> 0.72
                 else -> similarity(qNorm, cNorm)
             }
             candidate to score

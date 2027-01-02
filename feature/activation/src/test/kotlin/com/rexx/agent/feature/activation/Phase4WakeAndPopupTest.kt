@@ -143,7 +143,8 @@ class Phase4WakeAndPopupTest {
         assertEquals(AssistantState.LISTENING, snap.assistantState)
         assertEquals(0.72f, snap.amplitude, 0.001f)
         assertTrue(snap.followUpActive)
-        assertEquals(96, FloatingButtonService.BUBBLE_SIZE_DP)
+        assertEquals(64, FloatingButtonService.BUBBLE_SIZE_DP)
+        assertEquals(10f, FloatingButtonService.TARGET_DIAMETER_MM, 0.01f)
     }
 
     @Test
@@ -157,5 +158,41 @@ class Phase4WakeAndPopupTest {
         testScheduler.runCurrent()
         assertEquals(AssistantOverlayAction.ToggleListening, received)
         job.cancel()
+    }
+
+    @Test
+    fun historyCommandsRequireUnlockOnLockScreen() {
+        assertEquals(
+            LockScreenActionDecision.REQUIRE_UNLOCK,
+            LockScreenActionPolicy.evaluate(true, "show my history")
+        )
+        assertEquals(
+            LockScreenActionDecision.REQUIRE_UNLOCK,
+            LockScreenActionPolicy.evaluate(true, "clear history")
+        )
+        assertEquals(
+            LockScreenActionDecision.REQUIRE_UNLOCK,
+            LockScreenActionPolicy.evaluate(true, "repeat last command")
+        )
+        assertEquals(
+            LockScreenActionDecision.REQUIRE_UNLOCK,
+            LockScreenActionPolicy.evaluate(true, "చరిత్ర చూపించు")
+        )
+        assertEquals(
+            LockScreenActionDecision.ALLOW_ON_LOCK_SCREEN,
+            LockScreenActionPolicy.evaluate(false, "show my history")
+        )
+        assertEquals(
+            LockScreenActionDecision.REQUIRE_UNLOCK,
+            LockScreenActionPolicy.evaluate(true, "hi transfer 5000")
+        )
+        assertEquals(
+            LockScreenActionDecision.REQUIRE_UNLOCK,
+            LockScreenActionPolicy.evaluate(true, "hey rex read my otp")
+        )
+        assertEquals(
+            LockScreenActionDecision.REQUIRE_UNLOCK,
+            LockScreenActionPolicy.evaluate(true, "stop and send money")
+        )
     }
 }

@@ -26,6 +26,18 @@ class AiSchemaAndRoutineTest {
             RexxCommand.SetFlashlight(true),
             AiCommandSchemaParser.parseStrict("""{"action":"SET_FLASHLIGHT","enabled":true}""", "light")
         )
+        assertEquals(
+            RexxCommand.OpenHistory,
+            AiCommandSchemaParser.parseStrict("""{"action":"OPEN_HISTORY"}""", "show history")
+        )
+        assertEquals(
+            RexxCommand.ClearHistory,
+            AiCommandSchemaParser.parseStrict("""{"action":"CLEAR_HISTORY"}""", "clear history")
+        )
+        assertEquals(
+            RexxCommand.RepeatLastCommand,
+            AiCommandSchemaParser.parseStrict("""{"action":"REPEAT_LAST_COMMAND"}""", "repeat last")
+        )
     }
 
     @Test

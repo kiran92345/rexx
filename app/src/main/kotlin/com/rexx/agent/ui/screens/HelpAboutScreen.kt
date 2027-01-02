@@ -27,7 +27,8 @@ import com.rexx.agent.ui.components.RexxTopHeader
 
 @Composable
 fun HelpAboutScreen(
-    onSubmitFeedback: (String) -> Unit,
+    autonomousAgentEnabled: Boolean = false,
+    onSubmitFeedback: (String) -> Boolean,
     onBack: () -> Unit
 ) {
     var feedback by remember { mutableStateOf("") }
@@ -40,8 +41,8 @@ fun HelpAboutScreen(
                 .safeDrawingPadding()
         ) {
             RexxTopHeader(
-                title = "Help, troubleshooting & about",
-                subtitle = "REXX (rex.agent) • v0.1.0 Phase 1",
+                title = "Help & about",
+                subtitle = "REXX • v${com.rexx.agent.BuildConfig.VERSION_NAME}",
                 onBack = onBack
             )
 
@@ -56,9 +57,9 @@ fun HelpAboutScreen(
                             Text("Troubleshooting & battery tips", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = "• Wake word stops when locked: Set REXX battery mode to \"Unrestricted\" in Android Settings.\n" +
-                                    "• After phone reboot: Android 15+ blocks auto-starting microphone services. Tap REXX's notification to resume.\n" +
-                                    "• Voice not understood: REXX auto-detects all 6 languages in the cloud using Gemini with Groq Whisper fallback.\n" +
-                                    "• Accessibility script stopped: If an app updates its layout, REXX stops safely and asks you to tap manually.",
+                                    "• After phone reboot: Tap REXX's notification to resume hands-free listening.\n" +
+                                    "• Voice not understood: REXX auto-detects English, Telugu, Hindi, Kannada, Malayalam, and Tamil.\n" +
+                                    "• Action paused: If another app changes its layout, REXX stops safely so you can tap manually.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = ext.textSecondary
                             )
@@ -79,8 +80,7 @@ fun HelpAboutScreen(
                             )
                             Button(
                                 onClick = {
-                                    if (feedback.isNotBlank()) {
-                                        onSubmitFeedback(feedback.trim())
+                                    if (feedback.isNotBlank() && onSubmitFeedback(feedback.trim())) {
                                         feedback = ""
                                     }
                                 },
@@ -89,6 +89,14 @@ fun HelpAboutScreen(
                             ) {
                                 Text("Send feedback")
                             }
+                            if (feedback.isNotBlank()) {
+                                androidx.compose.material3.TextButton(
+                                    onClick = { feedback = "" },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Clear draft")
+                                }
+                            }
                         }
                     }
                 }
@@ -96,12 +104,17 @@ fun HelpAboutScreen(
                 item {
                     RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("About & open-source attribution", style = MaterialTheme.typography.titleMedium)
+                            Text("About & open-source credits", style = MaterialTheme.typography.titleMedium)
+                            val modeLine = if (autonomousAgentEnabled) {
+                                "• Assistant mode: Personal build with optional user-triggered screen assistance."
+                            } else {
+                                "• Assistant mode: Fixed user-commanded actions and Android shortcuts only."
+                            }
                             Text(
                                 text = "• Weather data: MET Norway Locationforecast 2.0 (CC BY 4.0)\n" +
                                     "• AndroidX, Jetpack Compose, Material 3, Hilt, Kotlin (Apache 2.0)\n" +
-                                    "• Crash reports (Phase 2): Firebase Crashlytics without command text or personal data\n" +
-                                    "• Accessibility posture: isAccessibilityTool=false, prominent disclosure required, never autonomous.",
+                                    "• Crash diagnostics: Anonymous technical traces without command text or personal data\n" +
+                                    modeLine,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = ext.textSecondary
                             )

@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
@@ -48,7 +50,8 @@ fun RoutinesScreen(
     defaultLanguage: AppLanguage,
     onUpsertRoutine: (String?, String, String, AppLanguage, List<String>) -> Boolean,
     onToggleRoutine: (String) -> Unit,
-    onDeleteRoutine: (String) -> Unit
+    onDeleteRoutine: (String) -> Unit,
+    onRunRoutine: (String) -> Unit = {}
 ) {
     var editingRoutine by remember { mutableStateOf<Routine?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -57,12 +60,14 @@ fun RoutinesScreen(
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
                     editingRoutine = null
                     showEditor = true
                 },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
@@ -107,9 +112,10 @@ fun RoutinesScreen(
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     Text(
-                                        text = "Say: \"${routine.triggerPhrase}\" (${routine.language.nativeName})",
+                                        text = "Say: \"${routine.triggerPhrase}\" (${routine.language.nativeName})" +
+                                            if (!routine.isEnabled) " • Paused" else "",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = ext.accentWarm
+                                        color = if (routine.isEnabled) ext.accentWarm else ext.textSecondary
                                     )
                                 }
                                 Switch(
@@ -126,22 +132,32 @@ fun RoutinesScreen(
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                IconButton(
-                                    onClick = {
-                                        editingRoutine = routine
-                                        showEditor = true
-                                    }
+                                TextButton(
+                                    onClick = { onRunRoutine(routine.triggerPhrase) },
+                                    enabled = routine.isEnabled && routine.triggerPhrase.isNotBlank()
                                 ) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "Edit routine")
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                                    Text("Run now")
                                 }
-                                IconButton(onClick = { deleteCandidate = routine }) {
-                                    Icon(
-                                        Icons.Rounded.Delete,
-                                        contentDescription = "Delete routine",
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
+                                Row {
+                                    IconButton(
+                                        onClick = {
+                                            editingRoutine = routine
+                                            showEditor = true
+                                        }
+                                    ) {
+                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit routine")
+                                    }
+                                    IconButton(onClick = { deleteCandidate = routine }) {
+                                        Icon(
+                                            Icons.Rounded.Delete,
+                                            contentDescription = "Delete routine",
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -205,7 +221,10 @@ private fun RoutineEditorDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "Create routine" else "Edit routine") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; error = null },
@@ -216,7 +235,7 @@ private fun RoutineEditorDialog(
                 OutlinedTextField(
                     value = trigger,
                     onValueChange = { trigger = it; error = null },
-                    label = { Text("Trigger phrase (${defaultLanguage.nativeName})") },
+                    label = { Text("Trigger phrase (${(existing?.language ?: defaultLanguage).nativeName})") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

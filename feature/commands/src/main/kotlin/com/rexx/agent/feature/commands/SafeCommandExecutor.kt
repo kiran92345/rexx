@@ -26,7 +26,6 @@ import com.rexx.agent.core.rules.MessageChannel
 import com.rexx.agent.core.rules.RexxCommand
 import com.rexx.agent.core.rules.SettingsPanelKind
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -90,11 +89,14 @@ class SafeCommandExecutor @Inject constructor(
         is RexxCommand.GetWeather -> fetchWeather(command.city ?: manualCity)
         RexxCommand.OpenCamera -> openSystemCamera()
         RexxCommand.TakePhoto -> ExecutionOutcome.OpenCameraCaptureScreen
+        RexxCommand.OpenHistory -> ExecutionOutcome.Spoken("Opening command history.")
+        RexxCommand.ClearHistory -> ExecutionOutcome.Spoken("Please confirm to clear your on-device history.")
+        RexxCommand.RepeatLastCommand -> ExecutionOutcome.Spoken("Repeating last command.")
         is RexxCommand.SystemNav -> ExecutionOutcome.DeferredToPhase4(
-            "Screen navigation (${command.action.name.lowercase()}) uses optional Accessibility access — coming in Phase 4."
+            "Screen navigation (${command.action.name.lowercase()}) needs Accessibility access. Enable it in Permissions."
         )
         RexxCommand.ReadNotifications -> ExecutionOutcome.DeferredToPhase4(
-            "Reading notifications aloud uses opt-in Notification Access — coming in Phase 4."
+            "Reading notifications aloud needs Notification Access. Enable it in Permissions."
         )
         is RexxCommand.Unknown -> ExecutionOutcome.FallbackToAi(command.rawText)
     }
@@ -111,6 +113,9 @@ class SafeCommandExecutor @Inject constructor(
         }
         val known = AppAllowlist.resolvePackage(query)
             ?: return ExecutionOutcome.Spoken("I couldn't find \"$query\" in the safe app list yet.", false)
+        if (PrivacyBlocklist.isPackageBlocked(known.packageName)) {
+            return ExecutionOutcome.Spoken("Blocked: REXX never opens banking, UPI, payment, password, or authenticator apps.", false)
+        }
         val launchIntent = context.packageManager.getLaunchIntentForPackage(known.packageName)
             ?: return ExecutionOutcome.Spoken("${known.label} is not installed on this phone.", false)
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -122,7 +127,7 @@ class SafeCommandExecutor @Inject constructor(
         }
     }
 
-    private fun resolveAndCall(recipientQuery: String): ExecutionOutcome {
+    private suspend fun resolveAndCall(recipientQuery: String): ExecutionOutcome {
         val digitsOnly = recipientQuery.replace(Regex("[\\s-]"), "")
         if (digitsOnly.matches(Regex("^\\+?\\d{6,}$"))) {
             return launchDialer(recipientQuery, digitsOnly)
@@ -133,7 +138,7 @@ class SafeCommandExecutor @Inject constructor(
                 "Allow Contacts permission so REXX can look up \"$recipientQuery\" locally (never uploaded)."
             )
         }
-        val contacts = loadDeviceContacts()
+        val contacts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadDeviceContacts() }
         return when (val match = ContactMatcher.match(recipientQuery, contacts)) {
             is ContactMatchResult.Exact -> launchDialer(match.candidate.displayName, match.candidate.phoneNumber)
             is ContactMatchResult.Ambiguous -> ExecutionOutcome.NeedsDisambiguation(
@@ -147,14 +152,14 @@ class SafeCommandExecutor @Inject constructor(
         }
     }
 
-    private fun resolveAndSendMessage(channel: MessageChannel, recipientQuery: String, body: String): ExecutionOutcome {
+    private suspend fun resolveAndSendMessage(channel: MessageChannel, recipientQuery: String, body: String): ExecutionOutcome {
         if (!hasPermission(Manifest.permission.READ_CONTACTS)) {
             return ExecutionOutcome.NeedsPermission(
                 Manifest.permission.READ_CONTACTS,
                 "Allow Contacts permission to find \"$recipientQuery\" locally before opening ${channel.name}."
             )
         }
-        val contacts = loadDeviceContacts()
+        val contacts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadDeviceContacts() }
         return when (val match = ContactMatcher.match(recipientQuery, contacts)) {
             is ContactMatchResult.Exact -> launchMessageComposer(channel, match.candidate.displayName, match.candidate.phoneNumber, body)
             is ContactMatchResult.Ambiguous -> ExecutionOutcome.NeedsDisambiguation(
@@ -169,7 +174,7 @@ class SafeCommandExecutor @Inject constructor(
     }
 
     private fun launchDialer(name: String, phone: String): ExecutionOutcome {
-        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(phone)}")).apply {
+        val intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone, null)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return startSafely(intent, "Opening dialer for $name.")
@@ -182,13 +187,13 @@ class SafeCommandExecutor @Inject constructor(
         body: String
     ): ExecutionOutcome {
         val intent = when (channel) {
-            MessageChannel.SMS -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(phone)}")).apply {
+            MessageChannel.SMS -> Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", phone, null)).apply {
                 putExtra("sms_body", body)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             MessageChannel.WHATSAPP -> {
                 val digits = phone.replace(Regex("[^\\d]"), "")
-                val encoded = URLEncoder.encode(body, "UTF-8")
+                val encoded = Uri.encode(body)
                 Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$digits&text=$encoded")).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
@@ -256,6 +261,10 @@ class SafeCommandExecutor @Inject constructor(
         return try {
             val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
             val cameraId = cm.cameraIdList.firstOrNull { id ->
+                val chars = cm.getCameraCharacteristics(id)
+                chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK &&
+                    chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: cm.cameraIdList.firstOrNull { id ->
                 cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
             } ?: return ExecutionOutcome.Spoken("This device has no flashlight.", false)
             if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -388,7 +397,7 @@ class SafeCommandExecutor @Inject constructor(
             else -> "https://www.google.com/search?q=$encoded+${Uri.encode(appQuery)}"
         }
         val known = AppAllowlist.resolvePackage(appQuery)
-        if (known != null) {
+        if (known != null && !PrivacyBlocklist.isPackageBlocked(known.packageName)) {
             val appIntent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLinkUri)).apply {
                 setPackage(known.packageName)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -410,7 +419,7 @@ class SafeCommandExecutor @Inject constructor(
         formattedBody: String
     ): ExecutionOutcome {
         val mailUri = if (!recipientEmail.isNullOrBlank() && recipientEmail.contains("@")) {
-            Uri.parse("mailto:${Uri.encode(recipientEmail.trim())}")
+            Uri.fromParts("mailto", recipientEmail.trim(), null)
         } else {
             Uri.parse("mailto:")
         }
@@ -458,14 +467,18 @@ class SafeCommandExecutor @Inject constructor(
 
     private fun loadDeviceContacts(): List<ContactCandidate> {
         val list = mutableListOf<ContactCandidate>()
-        val cursor = context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                ContactsContract.CommonDataKinds.Phone.NUMBER
-            ),
-            null, null, null
-        ) ?: return emptyList()
+        val cursor = try {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                ),
+                null, null, null
+            )
+        } catch (_: SecurityException) {
+            return emptyList()
+        } ?: return emptyList()
         cursor.use { c ->
             val nameIdx = c.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
             val numIdx = c.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)

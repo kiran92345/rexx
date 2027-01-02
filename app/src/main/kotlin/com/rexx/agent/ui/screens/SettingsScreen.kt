@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Help
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PrivacyTip
@@ -30,10 +31,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.rexx.agent.BuildConfig
 import com.rexx.agent.core.designsystem.components.RexxNeuCard
 import com.rexx.agent.core.designsystem.theme.RexxThemeDefaults
 import com.rexx.agent.core.model.ActivationMode
@@ -50,6 +54,8 @@ fun SettingsScreen(
     lowEndFallbackActive: Boolean,
     backendHealthSummary: String,
     isDefaultAssistant: Boolean = false,
+    isSignedIn: Boolean = false,
+    userEmail: String = "Not signed in",
     onSelectActivation: (ActivationMode) -> Unit,
     onSelectLanguage: (AppLanguage) -> Unit,
     onSpeechRateChange: (Float) -> Unit,
@@ -59,6 +65,7 @@ fun SettingsScreen(
     onSelectQuality: (VisualQualityMode) -> Unit,
     onManualCityChange: (String) -> Unit,
     onRefreshBackendHealth: () -> Unit,
+    onOpenSignIn: () -> Unit = {},
     onOpenDefaultAssistant: () -> Unit = {},
     onOpenBatteryGuide: () -> Unit,
     onOpenPermissions: () -> Unit,
@@ -106,9 +113,9 @@ fun SettingsScreen(
                         }
                     }
                     Text(
-                        text = "Android 15+ note: After reboot, REXX asks you to tap a notification to resume wake word (never bypasses background mic limits).",
+                        text = "After restarting your phone, tap REXX's notification to resume hands-free listening.",
                         style = MaterialTheme.typography.labelMedium,
-                        color = ext.accentWarm
+                        color = ext.textSecondary
                     )
                 }
             }
@@ -117,7 +124,7 @@ fun SettingsScreen(
         item {
             RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Preferred fallback language", style = MaterialTheme.typography.titleMedium)
+                    Text("Preferred language", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "REXX auto-detects spoken Telugu, English, Hindi, Kannada, Malayalam & Tamil automatically.",
                         style = MaterialTheme.typography.labelMedium,
@@ -140,27 +147,35 @@ fun SettingsScreen(
         }
 
         item {
+            var draftRate by androidx.compose.runtime.remember(settings.speechRate) {
+                androidx.compose.runtime.mutableFloatStateOf(settings.speechRate)
+            }
+            var draftPitch by androidx.compose.runtime.remember(settings.speechPitch) {
+                androidx.compose.runtime.mutableFloatStateOf(settings.speechPitch)
+            }
             RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Voice speed & pitch", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Speed: ${"%.2f".format(settings.speechRate)}×",
+                        "Speed: ${"%.2f".format(draftRate)}×",
                         style = MaterialTheme.typography.bodyMedium,
                         color = ext.textSecondary
                     )
                     Slider(
-                        value = settings.speechRate,
-                        onValueChange = onSpeechRateChange,
+                        value = draftRate,
+                        onValueChange = { draftRate = it },
+                        onValueChangeFinished = { onSpeechRateChange(draftRate) },
                         valueRange = 0.6f..1.8f
                     )
                     Text(
-                        "Pitch: ${"%.2f".format(settings.speechPitch)}×",
+                        "Pitch: ${"%.2f".format(draftPitch)}×",
                         style = MaterialTheme.typography.bodyMedium,
                         color = ext.textSecondary
                     )
                     Slider(
-                        value = settings.speechPitch,
-                        onValueChange = onSpeechPitchChange,
+                        value = draftPitch,
+                        onValueChange = { draftPitch = it },
+                        onValueChangeFinished = { onSpeechPitchChange(draftPitch) },
                         valueRange = 0.7f..1.5f
                     )
                 }
@@ -170,7 +185,7 @@ fun SettingsScreen(
         item {
             RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Appearance & 60 fps performance", style = MaterialTheme.typography.titleMedium)
+                    Text("Appearance & performance", style = MaterialTheme.typography.titleMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeMode.entries.forEach { mode ->
                             FilterChip(
@@ -198,7 +213,7 @@ fun SettingsScreen(
                             onCheckedChange = onReduceMotionChange
                         )
                     }
-                    Text("Orb & fur effect quality", style = MaterialTheme.typography.labelLarge)
+                    Text("Visual effect quality", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         VisualQualityMode.entries.forEach { q ->
                             FilterChip(
@@ -210,7 +225,7 @@ fun SettingsScreen(
                     }
                     if (lowEndFallbackActive) {
                         Text(
-                            "Static fallback texture active for smooth performance.",
+                            "Battery-saver visual mode active for smooth performance.",
                             style = MaterialTheme.typography.labelMedium,
                             color = ext.accentWarm
                         )
@@ -220,29 +235,35 @@ fun SettingsScreen(
         }
 
         item {
+            var draftCity by androidx.compose.runtime.remember(settings.manualCity) {
+                androidx.compose.runtime.mutableStateOf(settings.manualCity)
+            }
+            val cityChanged = draftCity.trim() != settings.manualCity.trim()
             RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Default weather city (fallback)", style = MaterialTheme.typography.titleMedium)
+                    Text("Default weather city", style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(
-                        value = settings.manualCity,
-                        onValueChange = onManualCityChange,
+                        value = draftCity,
+                        onValueChange = { draftCity = it },
                         singleLine = true,
-                        label = { Text("City for MET Norway weather") },
+                        label = { Text("City for weather forecasts") },
+                        trailingIcon = {
+                            if (cityChanged) {
+                                TextButton(onClick = { onManualCityChange(draftCity.trim()) }) {
+                                    Text("Save")
+                                }
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text = "Cloud gateway: $backendHealthSummary",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ext.accentWarm
-                    )
-                    TextButton(onClick = onRefreshBackendHealth) {
-                        Text("Check gateway health")
-                    }
-                    Text(
-                        text = "Play feature flags: wakeWord=${settings.featureFlags.wakeWordEnabled}, directCall=${settings.featureFlags.directCallEnabled}, a11yScripts=${settings.featureFlags.accessibilityScriptsEnabled}",
+                        text = "Assistant service: $backendHealthSummary",
                         style = MaterialTheme.typography.labelMedium,
                         color = ext.textSecondary
                     )
+                    TextButton(onClick = onRefreshBackendHealth) {
+                        Text("Check connection")
+                    }
                 }
             }
         }
@@ -250,6 +271,13 @@ fun SettingsScreen(
         item {
             RexxNeuCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
+                    SettingsNavRow(
+                        icon = Icons.Rounded.AccountCircle,
+                        title = if (isSignedIn) "Account" else "Sign in / sync",
+                        subtitle = if (isSignedIn) "$userEmail • Manage in Privacy centre"
+                        else "Using offline on this device • Tap to sign in",
+                        onClick = if (isSignedIn) onOpenPrivacyCentre else onOpenSignIn
+                    )
                     SettingsNavRow(
                         icon = Icons.Rounded.Mic,
                         title = "Default digital assistant",
@@ -278,7 +306,7 @@ fun SettingsScreen(
                     SettingsNavRow(
                         icon = Icons.AutoMirrored.Rounded.Help,
                         title = "Help, troubleshooting & about",
-                        subtitle = "FAQs, feedback, OSS licenses & attribution",
+                        subtitle = "v${BuildConfig.VERSION_NAME} • FAQs, feedback & licenses",
                         onClick = onOpenHelpAbout
                     )
                 }

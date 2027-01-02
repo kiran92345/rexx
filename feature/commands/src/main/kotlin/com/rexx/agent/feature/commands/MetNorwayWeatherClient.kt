@@ -62,23 +62,25 @@ class MetNorwayWeatherClient @Inject constructor() {
 
     suspend fun fetchByCoords(placeName: String, lat: Double, lon: Double): Result<WeatherResult> =
         withContext(Dispatchers.IO) {
+            var conn: HttpURLConnection? = null
             try {
+                val latStr = String.format(java.util.Locale.US, "%.4f", lat)
+                val lonStr = String.format(java.util.Locale.US, "%.4f", lon)
                 val url = URL(
-                    "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${"%.4f".format(lat)}&lon=${"%.4f".format(lon)}"
+                    "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=$latStr&lon=$lonStr"
                 )
-                val conn = (url.openConnection() as HttpURLConnection).apply {
+                conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8000
                     readTimeout = 8000
                     // MET Norway terms REQUIRE a unique identifying User-Agent.
-                    setRequestProperty("User-Agent", "RexxVoiceAssistant/1.0 (https://rexx.agent; contact@rexx.agent)")
+                    setRequestProperty("User-Agent", "RexxVoiceAssistant/1.0 (https://github.com/kiran92345/rexx)")
                 }
                 val code = conn.responseCode
                 if (code !in 200..299) {
                     return@withContext Result.failure(RuntimeException("Weather service returned HTTP $code"))
                 }
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
-                conn.disconnect()
                 val root = json.parseToJsonElement(body).jsonObject
                 val firstSeries = root["properties"]!!.jsonObject["timeseries"]!!.jsonArray[0].jsonObject
                 val data = firstSeries["data"]!!.jsonObject
@@ -94,8 +96,12 @@ class MetNorwayWeatherClient @Inject constructor() {
                         symbolCode = symbol.replace("_", " ")
                     )
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
+            } finally {
+                conn?.disconnect()
             }
         }
 }

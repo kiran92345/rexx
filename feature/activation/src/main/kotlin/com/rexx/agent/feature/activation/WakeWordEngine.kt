@@ -113,6 +113,8 @@ class WakeWordAudioLoop(
     private val energyVadGate: EnergyVadGate = EnergyVadGate()
 ) {
     private var loopJob: Job? = null
+    @Volatile
+    private var activeRecord: AudioRecord? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @SuppressLint("MissingPermission")
@@ -153,6 +155,7 @@ class WakeWordAudioLoop(
                 return@launch
             }
 
+            activeRecord = recorder
             val pcm = ShortArray(1_024)
             val floats = FloatArray(pcm.size)
             try {
@@ -164,11 +167,18 @@ class WakeWordAudioLoop(
                             floats[i] = pcm[i] / 32768f
                         }
                         onSpeechFrame(if (read == floats.size) floats else floats.copyOf(read))
+                    } else if (read < 0) {
+                        break
                     }
                 }
             } catch (e: Exception) {
-                onError(e.message ?: "Wake word audio loop interrupted.")
+                if (isActive) {
+                    onError(e.message ?: "Wake word audio loop interrupted.")
+                }
             } finally {
+                if (activeRecord === recorder) {
+                    activeRecord = null
+                }
                 runCatching { recorder.stop() }
                 runCatching { recorder.release() }
                 pcm.fill(0)
@@ -178,8 +188,11 @@ class WakeWordAudioLoop(
     }
 
     fun stop() {
+        val recorder = activeRecord
+        activeRecord = null
         loopJob?.cancel()
         loopJob = null
+        runCatching { recorder?.stop() }
     }
 }
 
@@ -215,7 +228,7 @@ class PendingLicenseSherpaOnnxEngine(
         }
         onError(
             missingMsg +
-                "Use the 96dp Floating Circle, default Assistant trigger, or Push-to-Talk in the meantime."
+                "Use the 1 cm 3D Floating Orb, default Assistant trigger, or Push-to-Talk in the meantime."
         )
     }
 

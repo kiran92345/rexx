@@ -98,7 +98,10 @@ fun PermissionsWizardScreen(
                                 OutlinedButton(onClick = onOpenAppInfo, modifier = Modifier.weight(1f)) {
                                     Text("Open App Info")
                                 }
-                                Button(onClick = onOpenAccessibilitySettings, modifier = Modifier.weight(1f)) {
+                                Button(
+                                    onClick = { onTogglePermission(PermissionKind.ACCESSIBILITY) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
                                     Text("Accessibility")
                                 }
                             }

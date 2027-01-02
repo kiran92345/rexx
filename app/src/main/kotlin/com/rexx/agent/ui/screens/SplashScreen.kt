@@ -33,8 +33,14 @@ import com.rexx.agent.ui.components.RexxScreenBackground
 import kotlinx.coroutines.delay
 
 @Composable
-fun SplashScreen(onFinished: () -> Unit) {
+fun SplashScreen(
+    isStartupReady: Boolean = true,
+    onFinished: () -> Unit
+) {
     var revealed by remember { mutableStateOf(false) }
+    var minDelayElapsed by remember { mutableStateOf(false) }
+    var timedOut by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (revealed) 1f else 0.84f,
         animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessLow),
@@ -45,10 +51,25 @@ fun SplashScreen(onFinished: () -> Unit) {
         label = "splashAlpha"
     )
 
+    val currentOnFinished by androidx.compose.runtime.rememberUpdatedState(onFinished)
+    val currentReady by androidx.compose.runtime.rememberUpdatedState(isStartupReady)
+
     LaunchedEffect(Unit) {
         revealed = true
-        delay(1200)
-        onFinished()
+        delay(950)
+        minDelayElapsed = true
+    }
+
+    LaunchedEffect(Unit) {
+        delay(2600)
+        timedOut = true
+    }
+
+    LaunchedEffect(minDelayElapsed, isStartupReady, timedOut) {
+        if (!finished && ((minDelayElapsed && isStartupReady) || timedOut)) {
+            finished = true
+            currentOnFinished()
+        }
     }
 
     RexxScreenBackground(modifier = Modifier.fillMaxSize()) {
@@ -62,7 +83,12 @@ fun SplashScreen(onFinished: () -> Unit) {
         ) {
             RexxOrb(
                 state = AssistantState.IDLE,
-                onClick = onFinished,
+                onClick = {
+                    if (!finished && (currentReady || timedOut)) {
+                        finished = true
+                        currentOnFinished()
+                    }
+                },
                 size = 188.dp,
                 modifier = Modifier.scale(scale)
             )

@@ -26,8 +26,8 @@ android {
         applicationId = "com.rexx.agent"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         val webClientId = (project.findProperty("REXX_GOOGLE_WEB_CLIENT_ID") as? String).orEmpty()
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$webClientId\"")

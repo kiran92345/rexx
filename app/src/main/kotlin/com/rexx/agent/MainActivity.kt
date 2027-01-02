@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         applyLockScreenFlagsIfNeeded(intent)
         handleVoiceLaunchIntent(intent)
     }
@@ -83,17 +84,14 @@ class MainActivity : ComponentActivity() {
             RexxVoiceInteractionService.EXTRA_LAUNCHED_FROM_KEYGUARD,
             false
         ) == true
-        if (fromKeyguard) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                setShowWhenLocked(true)
-                setTurnScreenOn(true)
-            } else {
-                @Suppress("DEPRECATION")
-                window.addFlags(
-                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-                )
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(fromKeyguard)
+            setTurnScreenOn(fromKeyguard)
+        } else {
+            @Suppress("DEPRECATION")
+            val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (fromKeyguard) window.addFlags(flags) else window.clearFlags(flags)
         }
     }
 
@@ -113,7 +111,16 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.getBooleanExtra(WakeWordForegroundService.EXTRA_START_VOICE_IMMEDIATELY, false) == true) {
             intent.removeExtra(WakeWordForegroundService.EXTRA_START_VOICE_IMMEDIATELY)
-            viewModel.startLiveListening()
+            val hasMic = androidx.core.content.ContextCompat.checkSelfPermission(
+                this,
+                android.Manifest.permission.RECORD_AUDIO
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (hasMic) {
+                viewModel.startLiveListening()
+            } else {
+                requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 4102)
+                viewModel.showMessage("Allow Microphone permission to start voice listening.")
+            }
         }
     }
 

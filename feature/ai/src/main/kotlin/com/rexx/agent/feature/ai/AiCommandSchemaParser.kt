@@ -74,7 +74,7 @@ object AiCommandSchemaParser {
                 if (secs in 1..86_400) RexxCommand.SetTimer(secs) else RexxCommand.Unknown(fallbackRawText)
             }
             "CREATE_CALENDAR_EVENT" -> {
-                val title = obj["target"]?.jsonPrimitive?.contentOrNull?.trim()
+                val title = obj["target"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
                     ?: obj["query"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 if (title.isNotEmpty()) RexxCommand.CreateCalendarEvent(title) else RexxCommand.Unknown(fallbackRawText)
             }
@@ -97,7 +97,7 @@ object AiCommandSchemaParser {
                 if (panel != null) RexxCommand.OpenPanel(panel) else RexxCommand.Unknown(fallbackRawText)
             }
             "MAPS_NAVIGATE" -> {
-                val dest = obj["target"]?.jsonPrimitive?.contentOrNull?.trim()
+                val dest = obj["target"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
                     ?: obj["query"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 if (dest.isNotEmpty()) RexxCommand.MapsNavigate(dest) else RexxCommand.Unknown(fallbackRawText)
             }
@@ -106,7 +106,7 @@ object AiCommandSchemaParser {
                 if (q.isNotEmpty()) RexxCommand.WebSearch(q) else RexxCommand.Unknown(fallbackRawText)
             }
             "IN_APP_SEARCH" -> {
-                val app = obj["app"]?.jsonPrimitive?.contentOrNull?.trim()
+                val app = obj["app"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
                     ?: obj["target"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 val q = obj["query"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 when {
@@ -126,6 +126,9 @@ object AiCommandSchemaParser {
             "READ_NOTIFICATIONS" -> RexxCommand.ReadNotifications
             "OPEN_CAMERA" -> RexxCommand.OpenCamera
             "TAKE_PHOTO" -> RexxCommand.TakePhoto
+            "OPEN_HISTORY" -> RexxCommand.OpenHistory
+            "CLEAR_HISTORY" -> RexxCommand.ClearHistory
+            "REPEAT_LAST_COMMAND" -> RexxCommand.RepeatLastCommand
             else -> RexxCommand.Unknown(fallbackRawText)
         }
     }

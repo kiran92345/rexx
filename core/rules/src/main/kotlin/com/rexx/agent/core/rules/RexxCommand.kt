@@ -81,6 +81,9 @@ sealed interface RexxCommand {
     @Serializable data object ReadNotifications : RexxCommand
     @Serializable data object OpenCamera : RexxCommand
     @Serializable data object TakePhoto : RexxCommand
+    @Serializable data object OpenHistory : RexxCommand
+    @Serializable data object ClearHistory : RexxCommand
+    @Serializable data object RepeatLastCommand : RexxCommand
     @Serializable data class Blocked(val reason: String) : RexxCommand
     @Serializable data class Unknown(val rawText: String) : RexxCommand
 }

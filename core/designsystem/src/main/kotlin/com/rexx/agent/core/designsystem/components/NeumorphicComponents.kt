@@ -48,31 +48,33 @@ fun Modifier.neumorphicSurface(
     val rich = RexxThemeDefaults.motion.useRichEffects
     val shape: Shape = RoundedCornerShape(cornerRadius)
 
+    val lightPaint = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.TRANSPARENT
+        }
+    }
+    val darkPaint = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.TRANSPARENT
+        }
+    }
+    val lightShadowColor = remember(ext.neuShadowLight, ext.isDark) {
+        ext.neuShadowLight.copy(alpha = if (ext.isDark) 0.24f else 0.85f).toArgb()
+    }
+    val darkShadowColor = remember(ext.neuShadowDark, ext.isDark) {
+        ext.neuShadowDark.copy(alpha = if (ext.isDark) 0.65f else 0.42f).toArgb()
+    }
+
     val shadowModifier = if (rich) {
         this.drawBehind {
             val radiusPx = cornerRadius.toPx()
-            val offsetPx = elevation.toPx() * 0.65f
-            val blurPx = elevation.toPx() * 1.35f
+            val offsetPx = elevation.toPx() * 0.55f
+            val blurPx = elevation.toPx() * 1.25f
+
+            lightPaint.setShadowLayer(blurPx, -offsetPx, -offsetPx, lightShadowColor)
+            darkPaint.setShadowLayer(blurPx, offsetPx, offsetPx, darkShadowColor)
 
             drawIntoCanvas { canvas ->
-                val lightPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.TRANSPARENT
-                    setShadowLayer(
-                        blurPx,
-                        -offsetPx,
-                        -offsetPx,
-                        ext.neuShadowLight.copy(alpha = if (ext.isDark) 0.42f else 0.9f).toArgb()
-                    )
-                }
-                val darkPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.TRANSPARENT
-                    setShadowLayer(
-                        blurPx,
-                        offsetPx,
-                        offsetPx,
-                        ext.neuShadowDark.copy(alpha = if (ext.isDark) 0.78f else 0.7f).toArgb()
-                    )
-                }
                 canvas.nativeCanvas.drawRoundRect(
                     0f, 0f, size.width, size.height,
                     radiusPx, radiusPx,
@@ -89,18 +91,14 @@ fun Modifier.neumorphicSurface(
         this
     }
 
-    val rimColor = accentRim ?: if (ext.isDark) {
-        ext.neuShadowLight.copy(alpha = 0.5f)
-    } else {
-        ext.neuShadowDark.copy(alpha = 0.55f)
-    }
+    val rimColor = accentRim ?: ext.hairline
 
     return shadowModifier
         .clip(shape)
         .background(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    containerColor.copy(alpha = 0.98f),
+                    containerColor.copy(alpha = 0.99f),
                     containerColor
                 )
             )

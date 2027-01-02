@@ -52,38 +52,37 @@ fun RexxScreenBackground(
 ) {
     val ext = RexxThemeDefaults.colors
     val rich = RexxThemeDefaults.motion.useRichEffects
-    val furBitmap = rememberFurTextureBitmap(isDark = ext.isDark, richDetail = rich)
-    val vignetteBrush = Brush.verticalGradient(
+    val baseBrush = Brush.verticalGradient(
         colors = if (ext.isDark) {
             listOf(
-                Color(0xD9060608),
-                Color(0xCC120B08),
-                Color(0xE6060608)
+                Color(0xFF030305),
+                Color(0xFF07070B),
+                Color(0xFF030305)
             )
         } else {
             listOf(
-                Color(0xCCF6F4F2),
-                Color(0xBFEDE6E0),
-                Color(0xD9F6F4F2)
+                Color(0xFFFAFAFC),
+                Color(0xFFF3F4F8),
+                Color(0xFFFAFAFC)
             )
         }
     )
     Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.background)
+        modifier = modifier
+            .fillMaxSize()
+            .background(baseBrush)
     ) {
-        Image(
-            bitmap = furBitmap,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(if (rich) (if (ext.isDark) 0.42f else 0.34f) else 0.16f)
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(vignetteBrush)
-        )
+        if (rich) {
+            val furBitmap = rememberFurTextureBitmap(isDark = ext.isDark, richDetail = true)
+            Image(
+                bitmap = furBitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (ext.isDark) 0.06f else 0.04f)
+            )
+        }
         content()
     }
 }
@@ -168,17 +167,22 @@ fun NoInternetBanner(modifier: Modifier = Modifier) {
 @Composable
 fun ProminentDisclosureDialog(
     kind: PermissionKind,
+    autonomousAgentEnabled: Boolean = false,
     onAccept: () -> Unit,
     onDecline: () -> Unit
 ) {
     val isAccessibility = kind == PermissionKind.ACCESSIBILITY
     val bodyText = if (isAccessibility) {
-        "REXX uses the Android AccessibilityService API only after your explicit consent to perform requested actions (Home, Back, Recents, Notifications, Scroll) and optional deterministic messaging scripts.\n\n" +
-            "• REXX is NOT an accessibility tool (isAccessibilityTool=false).\n" +
-            "• REXX never acts autonomously or plans taps on its own.\n" +
+        val modeLine = if (autonomousAgentEnabled) {
+            "• Personal build: multi-step screen assistance runs only after you explicitly ask.\n"
+        } else {
+            "• Fixed, user-commanded actions only — never plans taps on its own.\n"
+        }
+        "REXX uses Android Accessibility only after your explicit consent to perform requested actions (Home, Back, Recents, Notifications, Scroll) and optional messaging shortcuts.\n\n" +
+            modeLine +
             "• Banking, UPI, payment, password manager, authenticator apps, and password/OTP fields are hard-blocked.\n" +
             "• Screen content is never uploaded or sent to AI.\n\n" +
-            "If you decline, REXX continues working in limited mode using Android Intents."
+            "If you decline, REXX continues working with standard Android shortcuts."
     } else {
         "REXX uses Android Notification Access only when you opt in to read notifications aloud after a spoken command.\n\n" +
             "• Notifications from banking, UPI, payment, and authenticator apps are hard-blocked.\n" +

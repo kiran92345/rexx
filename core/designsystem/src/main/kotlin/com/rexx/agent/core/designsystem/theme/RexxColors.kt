@@ -3,49 +3,64 @@ package com.rexx.agent.core.designsystem.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * REXX v2 High-Contrast Palette:
- * Black base, Orange primary, Red accent (listening & errors),
- * Electric Blue (thinking), White text + crisp Light mode.
+ * REXX Flagship Living-AI Palette (Gemini Live / Apple Intelligence aesthetic):
+ * - Dark ("True Obsidian"): pure OLED black canvas with frosted charcoal elevation,
+ *   crisp monochrome white chrome, whisper-thin hairlines.
+ * - Light ("Pure Alabaster"): bright studio white canvas with soft slate surfaces and
+ *   deep charcoal ink.
+ * - Iridescent color lives inside the living liquid-light voice orb and its subtle
+ *   optical aura on Home — keeping text, chrome, and navigation calm and timeless.
  */
 object RexxColors {
-    // Brand & State Accents
-    val EmberOrange = Color(0xFFFF6A1A)
-    val EmberBright = Color(0xFFFF8838)
-    val BurntOrange = Color(0xFFD94E00)
-    val AmberGlow = Color(0xFFFFB878)
-    val WarmPeach = Color(0xFFFFE4CC)
+    // Monochrome Brand Chrome
+    val PureBlack = Color(0xFF000000)
+    val PureWhite = Color(0xFFFFFFFF)
 
-    val CrimsonRed = Color(0xFFFF2B4A)
-    val DeepCrimson = Color(0xFFC81E38)
-    val ErrorDark = Color(0xFFFF4D61)
-    val ErrorLight = Color(0xFFB81D34)
+    // Iridescent Liquid-Light Voice Spectrum (orb & optical aura)
+    val AuroraSapphire = Color(0xFF4F7CFF)
+    val AuroraCyan = Color(0xFF38BDF8)
+    val AuroraMint = Color(0xFF22D3EE)
+    val AuroraViolet = Color(0xFF8B5CF6)
+    val AuroraOrchid = Color(0xFFC084FC)
+    val AuroraMagenta = Color(0xFFEC4899)
+    val AuroraSky = Color(0xFF7DD3FC)
+    val AuroraEmerald = Color(0xFF34D399)
+    val AuroraTeal = Color(0xFF2DD4BF)
+    val AuroraRose = Color(0xFFFB7185)
+    val AuroraCrimson = Color(0xFFF43F5E)
 
-    val ElectricBlue = Color(0xFF1E90FF)
-    val SkyElectric = Color(0xFF6BC0FF)
-    val CobaltBlue = Color(0xFF0066CC)
+    // Semantic UI Accents (restrained, high contrast)
+    val AccentDarkPrimary = Color(0xFFFFFFFF)
+    val AccentLightPrimary = Color(0xFF0A0A0D)
+    val SuccessDark = Color(0xFF34D399)
+    val SuccessLight = Color(0xFF059669)
+    val ErrorDark = Color(0xFFFB7185)
+    val ErrorLight = Color(0xFFE11D48)
 
-    // Dark theme Obsidian surfaces
-    val ObsidianBlack = Color(0xFF060608)
-    val CarbonSurface = Color(0xFF0D0D12)
-    val GraphiteCard = Color(0xFF14141B)
-    val CharcoalElevated = Color(0xFF1D1D26)
-    val DarkShadow = Color(0xFF020204)
-    val DarkHighlight = Color(0xFF332620)
-    val DarkOutline = Color(0xFF3A3432)
-    val DarkOutlineSubtle = Color(0xFF232022)
+    // Dark theme — True Obsidian surfaces
+    val ObsidianBg = Color(0xFF030305)
+    val ObsidianSurface = Color(0xFF0C0C10)
+    val ObsidianCard = Color(0xFF131318)
+    val ObsidianGlass = Color(0xB814141A)
+    val ObsidianElevated = Color(0xFF1C1C23)
+    val DarkShadow = Color(0xFF000000)
+    val DarkHighlight = Color(0xFF2A2A34)
+    val DarkOutline = Color(0xFF272730)
+    val DarkOutlineSubtle = Color(0xFF1A1A22)
 
-    // Light theme Ivory / Pearl surfaces
-    val LightBackground = Color(0xFFF6F4F2)
+    // Light theme — Pure Alabaster surfaces
+    val LightBackground = Color(0xFFFAFAFC)
     val LightCard = Color(0xFFFFFFFF)
-    val LightSurfaceElevated = Color(0xFFEDE8E3)
-    val LightShadow = Color(0xFFD8D1CB)
+    val LightGlass = Color(0xDCFFFFFF)
+    val LightSurfaceElevated = Color(0xFFF1F2F6)
+    val LightShadow = Color(0xFFDDE0E8)
     val LightHighlight = Color(0xFFFFFFFF)
-    val LightOutline = Color(0xFFCEC5BD)
-    val LightOutlineSubtle = Color(0xFFE5DFD9)
+    val LightOutline = Color(0xFFE2E4EC)
+    val LightOutlineSubtle = Color(0xFFECEDF2)
 
-    // High-contrast ink colors
-    val DarkInk = Color(0xFFFFFFFF)
-    val DarkInkMuted = Color(0xFFB8B8C4)
-    val LightInk = Color(0xFF111115)
-    val LightInkMuted = Color(0xFF555562)
+    // High-contrast ink colors (WCAG AA+)
+    val DarkInk = Color(0xFFF8F9FA)
+    val DarkInkMuted = Color(0xFF9CA3AF)
+    val LightInk = Color(0xFF09090B)
+    val LightInkMuted = Color(0xFF6B7280)
 }

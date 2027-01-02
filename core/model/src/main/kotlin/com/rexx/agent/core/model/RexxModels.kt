@@ -181,7 +181,8 @@ data class HistoryItem(
     val source: CommandSource,
     val timestampLabel: String,
     val succeeded: Boolean,
-    val aiReported: Boolean = false
+    val aiReported: Boolean = false,
+    val timestampEpochMs: Long = 0L
 )
 
 @Serializable

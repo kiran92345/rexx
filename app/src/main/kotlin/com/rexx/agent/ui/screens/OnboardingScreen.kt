@@ -53,7 +53,7 @@ fun OnboardingScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(12.dp))
-            RexxOrb(state = AssistantState.LISTENING, onClick = {}, size = 164.dp)
+            RexxOrb(state = AssistantState.LISTENING, onClick = onContinueToAuth, size = 164.dp)
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = "Meet REXX",
@@ -77,8 +77,8 @@ fun OnboardingScreen(
             Spacer(modifier = Modifier.height(12.dp))
             FeatureHighlightCard(
                 icon = Icons.Rounded.Mic,
-                title = "Fast cloud voice & smart fallback",
-                body = "On-device wake word keeps audio private; spoken commands transcribe via Gemini with Groq Whisper fallback."
+                title = "Fast, private voice",
+                body = "On-device wake word keeps audio private and transcribes spoken commands quickly without storing recordings."
             )
             Spacer(modifier = Modifier.height(12.dp))
             FeatureHighlightCard(

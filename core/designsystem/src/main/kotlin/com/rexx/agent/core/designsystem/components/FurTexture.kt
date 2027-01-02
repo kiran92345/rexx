@@ -14,10 +14,13 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
+private val furBitmapCache = mutableMapOf<String, ImageBitmap>()
+
 /**
  * Loads the real luxury fur texture asset (`rexx_fur_dark` / `rexx_fur_light`)
  * from `res/drawable-nodpi/`. Automatically falls back to a tiny lightweight
  * static micro-grain bitmap on Lite mode, low-end fallback, or decode error.
+ * Cached in memory so multiple screens and the Home orb share a single decode.
  */
 @Composable
 fun rememberFurTextureBitmap(
@@ -27,20 +30,27 @@ fun rememberFurTextureBitmap(
 ): ImageBitmap {
     val context = LocalContext.current
     return remember(isDark, richDetail, sizePx) {
-        if (richDetail) {
+        val key = "$isDark:$richDetail:$sizePx"
+        synchronized(furBitmapCache) {
+            furBitmapCache[key]?.let { return@remember it }
+        }
+        val bitmap = if (richDetail) {
             val resId = if (isDark) R.drawable.rexx_fur_dark else R.drawable.rexx_fur_light
-            val decoded = runCatching {
+            runCatching {
                 val opts = BitmapFactory.Options().apply {
                     inPreferredConfig = Bitmap.Config.RGB_565
                     inSampleSize = if (sizePx >= 512) 2 else 4
                 }
                 BitmapFactory.decodeResource(context.resources, resId, opts)
-            }.getOrNull()
-            if (decoded != null) {
-                return@remember decoded.asImageBitmap()
-            }
+            }.getOrNull()?.asImageBitmap()
+        } else {
+            null
+        } ?: buildStaticFallbackTexture(isDark = isDark, sizePx = 96).asImageBitmap()
+
+        synchronized(furBitmapCache) {
+            furBitmapCache[key] = bitmap
         }
-        buildStaticFallbackTexture(isDark = isDark, sizePx = 96).asImageBitmap()
+        bitmap
     }
 }
 
@@ -48,25 +58,25 @@ private fun buildStaticFallbackTexture(isDark: Boolean, sizePx: Int): Bitmap {
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = AndroidCanvas(bitmap)
     canvas.drawColor(
-        if (isDark) android.graphics.Color.rgb(12, 10, 10)
-        else android.graphics.Color.rgb(242, 238, 234)
+        if (isDark) android.graphics.Color.rgb(12, 15, 22)
+        else android.graphics.Color.rgb(245, 247, 250)
     )
     val random = Random(seed = 202612)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        strokeWidth = 1.2f
+        strokeWidth = 1.1f
     }
     repeat(110) {
         val sx = random.nextFloat() * sizePx
         val sy = random.nextFloat() * sizePx
         val angle = -0.7 + random.nextDouble() * 1.4
         val len = 3f + random.nextFloat() * 5f
-        val alpha = 10 + random.nextInt(16)
+        val alpha = 8 + random.nextInt(14)
         paint.color = if (isDark) {
-            android.graphics.Color.argb(alpha, 255, 132, 64)
+            android.graphics.Color.argb(alpha, 142, 180, 255)
         } else {
-            android.graphics.Color.argb(alpha, 120, 72, 42)
+            android.graphics.Color.argb(alpha, 55, 78, 118)
         }
         canvas.drawLine(sx, sy, sx + (cos(angle) * len).toFloat(), sy + (sin(angle) * len).toFloat(), paint)
     }

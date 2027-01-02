@@ -30,12 +30,17 @@ sealed interface SpeechEvent {
 class SpeechRecognizerController @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private val _events = MutableStateFlow<SpeechEvent>(SpeechEvent.Idle)
     val events: StateFlow<SpeechEvent> = _events.asStateFlow()
 
     fun startListening(language: AppLanguage, onResult: (String) -> Unit, onError: (String) -> Unit) {
-        stop()
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            mainHandler.post { startListening(language, onResult, onError) }
+            return
+        }
+        stopOnMain()
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             val msg = "Speech recognition is temporarily unavailable on this device."
             _events.value = SpeechEvent.Error(msg)
@@ -43,11 +48,19 @@ class SpeechRecognizerController @Inject constructor(
             return
         }
 
-        val sr = SpeechRecognizer.createSpeechRecognizer(context)
+        val sr = try {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        } catch (_: Exception) {
+            val msg = "Speech recognition could not be initialized on this device."
+            _events.value = SpeechEvent.Error(msg)
+            onError(msg)
+            return
+        }
         recognizer = sr
 
         sr.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
+                if (recognizer !== sr) return
                 _events.value = SpeechEvent.Listening
             }
 
@@ -57,6 +70,7 @@ class SpeechRecognizerController @Inject constructor(
             override fun onEndOfSpeech() = Unit
 
             override fun onError(error: Int) {
+                if (recognizer !== sr) return
                 val msg = when (error) {
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
                         "Microphone permission is needed to listen."
@@ -70,13 +84,15 @@ class SpeechRecognizerController @Inject constructor(
                         "Voice input paused temporarily. Please try again."
                 }
                 _events.value = SpeechEvent.Error(msg)
+                destroyOnMain()
                 onError(msg)
-                destroy()
             }
 
             override fun onResults(results: Bundle?) {
+                if (recognizer !== sr) return
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 val best = matches.firstOrNull().orEmpty().trim()
+                destroyOnMain()
                 if (best.isBlank()) {
                     val msg = "I didn't catch that. Please try speaking again."
                     _events.value = SpeechEvent.Error(msg)
@@ -85,10 +101,10 @@ class SpeechRecognizerController @Inject constructor(
                     _events.value = SpeechEvent.FinalResult(best, 1.0f)
                     onResult(best)
                 }
-                destroy()
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
+                if (recognizer !== sr) return
                 val partial = partialResults
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()
@@ -112,21 +128,29 @@ class SpeechRecognizerController @Inject constructor(
         } catch (_: Exception) {
             val msg = "Couldn't start microphone. Check Microphone permission and try again."
             _events.value = SpeechEvent.Error(msg)
+            destroyOnMain()
             onError(msg)
-            destroy()
         }
     }
 
     fun stop() {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            mainHandler.post { stopOnMain() }
+            return
+        }
+        stopOnMain()
+    }
+
+    private fun stopOnMain() {
         try {
             recognizer?.cancel()
         } catch (_: Exception) {
         }
-        destroy()
+        destroyOnMain()
         _events.value = SpeechEvent.Idle
     }
 
-    private fun destroy() {
+    private fun destroyOnMain() {
         try {
             recognizer?.destroy()
         } catch (_: Exception) {
